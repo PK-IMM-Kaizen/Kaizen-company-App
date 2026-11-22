@@ -3,17 +3,18 @@
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import { Search, ArrowRight, Calendar, RefreshCw, Newspaper } from 'lucide-react'
+import { Search, ArrowRight, Calendar, RefreshCw, Newspaper, Link as LinkIcon, Image as ImageIcon, User } from 'lucide-react'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 const supabase = createClient(supabaseUrl, supabaseKey)
 
-const categories = ['Semua', 'Bidang HPKP', 'Bidang Kader', 'Organisasi']
+const categories = ['Semua', 'Bidang HPKP', 'Bidang Kader', 'Organisasi', 'Bidang RPK']
 
 export interface NewsArticle {
     id: number
     title: string
+    slug: string
     excerpt: string
     content: string
     category: string
@@ -23,6 +24,8 @@ export interface NewsArticle {
     gallery: string[]
     status: string
     pwmuUrl: string
+    author: string
+    newsType: 'pwmu' | 'internal'
 }
 
 export default function BeritaPage() {
@@ -50,15 +53,18 @@ export default function BeritaPage() {
                 const formatted: NewsArticle[] = data.map((item: any) => ({
                     id: item.id,
                     title: item.title || '',
+                    slug: item.slug || item.id.toString(),
                     excerpt: item.excerpt || '',
                     content: item.content || '',
                     category: item.category || 'Organisasi',
                     date: item.date || '',
                     publishDate: item.publish_date || item.created_at || '',
                     cover: item.cover || '',
-                    gallery: item.gallery || [],
+                    gallery: Array.isArray(item.gallery) ? item.gallery : [],
                     status: item.status || 'published',
-                    pwmuUrl: item.pwmu_url || ''
+                    pwmuUrl: item.pwmu_url || '',
+                    author: item.author || 'Tim Redaksi',
+                    newsType: item.news_type || (item.pwmu_url ? 'pwmu' : 'internal')
                 }))
                 setNewsData(formatted)
             }
@@ -149,49 +155,81 @@ export default function BeritaPage() {
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-                        {filtered.map(item => (
-                            <Link
-                                key={item.id}
-                                href={`/berita/${item.id}`}
-                                className="group cursor-pointer flex flex-col h-full bg-white border-2 border-[var(--mk-ink)] rounded-2xl overflow-hidden shadow-[4px_4px_0_var(--mk-ink)] sm:shadow-[6px_6px_0_var(--mk-ink)] hover:shadow-[6px_6px_0_var(--mk-orange)] md:hover:shadow-[8px_8px_0_var(--mk-orange)] hover:-translate-y-1.5 transition-all duration-300"
-                            >
-                                <div className="relative aspect-[4/3] overflow-hidden bg-[var(--mk-ink)] border-b-2 border-[var(--mk-ink)]">
-                                    {item.cover ? (
-                                        <img
-                                            src={item.cover}
-                                            alt={item.title}
-                                            className="w-full h-full object-cover transition-all duration-500 grayscale-0 lg:grayscale group-hover:grayscale-0"
-                                        />
-                                    ) : (
-                                        <div className="w-full h-full flex items-center justify-center bg-gray-100">
-                                            <Newspaper className="w-10 h-10 text-[var(--mk-ink)]/20" />
+                        {filtered.map(item => {
+                            const targetUrl = item.newsType === 'pwmu' ? item.pwmuUrl : `/berita/${item.slug}`
+                            const isExternal = item.newsType === 'pwmu'
+
+                            return (
+                                <Link
+                                    key={item.id}
+                                    href={targetUrl}
+                                    target={isExternal ? "_blank" : "_self"}
+                                    rel={isExternal ? "noopener noreferrer" : ""}
+                                    className="group cursor-pointer flex flex-col h-full bg-white border-2 border-[var(--mk-ink)] rounded-2xl overflow-hidden shadow-[4px_4px_0_var(--mk-ink)] sm:shadow-[6px_6px_0_var(--mk-ink)] hover:shadow-[6px_6px_0_var(--mk-orange)] md:hover:shadow-[8px_8px_0_var(--mk-orange)] hover:-translate-y-1.5 transition-all duration-300"
+                                >
+                                    <div className="relative aspect-[4/3] overflow-hidden bg-[var(--mk-ink)] border-b-2 border-[var(--mk-ink)]">
+                                        {item.cover ? (
+                                            <img
+                                                src={item.cover}
+                                                alt={item.title}
+                                                className="w-full h-full object-cover transition-all duration-500 grayscale-0 lg:grayscale group-hover:grayscale-0"
+                                            />
+                                        ) : (
+                                            <div className="w-full h-full flex items-center justify-center bg-gray-100">
+                                                <Newspaper className="w-10 h-10 text-[var(--mk-ink)]/20" />
+                                            </div>
+                                        )}
+
+                                        <div className="absolute top-3 left-3 bg-[var(--mk-yellow)] text-[var(--mk-ink)] border-2 border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] text-[9px] sm:text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display">
+                                            {item.category}
                                         </div>
-                                    )}
-                                    <div className="absolute top-3 left-3 bg-[var(--mk-yellow)] text-[var(--mk-ink)] border-2 border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] text-[9px] sm:text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display">
-                                        {item.category}
-                                    </div>
-                                </div>
 
-                                <div className="p-4 sm:p-5 lg:p-6 flex flex-col flex-grow relative bg-white mk-bg-light">
-                                    <div className="text-[10px] sm:text-[11px] text-[var(--mk-ink)]/60 font-black uppercase tracking-widest mb-2.5 flex items-center gap-1.5 font-display">
-                                        <Calendar className="w-3.5 h-3.5 text-[var(--mk-orange)]" />
-                                        <span>Rilis: {item.publishDate || '-'}</span>
+                                        <div className={`absolute top-3 right-3 border-2 shadow-[2px_2px_0_currentColor] text-[9px] sm:text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display flex items-center gap-1 ${
+                                            isExternal
+                                                ? 'bg-blue-600 text-white border-blue-900'
+                                                : 'bg-white text-[var(--mk-ink)] border-[var(--mk-ink)]'
+                                        }`}>
+                                            {isExternal ? <LinkIcon className="w-3 h-3" /> : <Newspaper className="w-3 h-3" />}
+                                            {isExternal ? 'PWMU.CO' : 'KAIZEN'}
+                                        </div>
                                     </div>
-                                    <h3 className="font-black font-display text-[var(--mk-ink)] text-lg sm:text-xl lg:text-2xl leading-tight mb-3 group-hover:text-[var(--mk-orange)] transition-colors uppercase tracking-tight line-clamp-2">
-                                        {item.title}
-                                    </h3>
-                                    <p className="text-xs sm:text-sm text-[var(--mk-ink)] font-medium leading-relaxed line-clamp-3 mb-5 lg:mb-6 opacity-80">
-                                        {item.excerpt}
-                                    </p>
 
-                                    <div className="mt-auto pt-4 border-t-2 border-dashed border-[var(--mk-ink)]/30">
-                                        <span className="text-[10px] sm:text-xs font-black text-[var(--mk-ink)] uppercase tracking-widest group-hover:text-[var(--mk-orange)] transition-colors flex items-center gap-2 font-display">
-                                            Baca Selengkapnya <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform group-hover:translate-x-1.5" />
-                                        </span>
+                                    <div className="p-4 sm:p-5 lg:p-6 flex flex-col flex-grow relative bg-white mk-bg-light">
+                                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5 text-[10px] sm:text-[11px] text-[var(--mk-ink)]/70 font-black uppercase tracking-widest font-display">
+                                            <div className="flex items-center gap-1.5">
+                                                <Calendar className="w-3.5 h-3.5 text-[var(--mk-orange)]" />
+                                                <span>{item.publishDate || item.date || '-'}</span>
+                                            </div>
+                                            <div className="flex items-center gap-1.5">
+                                                <User className="w-3.5 h-3.5 text-[var(--mk-orange)]" />
+                                                <span>{item.author}</span>
+                                            </div>
+                                        </div>
+
+                                        <h3 className="font-black font-display text-[var(--mk-ink)] text-lg sm:text-xl lg:text-2xl leading-tight mb-3 group-hover:text-[var(--mk-orange)] transition-colors uppercase tracking-tight line-clamp-2">
+                                            {item.title}
+                                        </h3>
+
+                                        <p className="text-xs sm:text-sm text-[var(--mk-ink)] font-medium leading-relaxed line-clamp-3 mb-5 lg:mb-6 opacity-80">
+                                            {item.excerpt}
+                                        </p>
+
+                                        <div className="mt-auto pt-4 border-t-2 border-dashed border-[var(--mk-ink)]/30 flex items-center justify-between">
+                                            <span className="text-[10px] sm:text-xs font-black text-[var(--mk-ink)] uppercase tracking-widest group-hover:text-[var(--mk-orange)] transition-colors flex items-center gap-2 font-display">
+                                                {isExternal ? 'Baca di PWMU.CO' : 'Baca Selengkapnya'}
+                                                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform group-hover:translate-x-1.5" />
+                                            </span>
+
+                                            {item.gallery && item.gallery.length > 0 && (
+                                                <span className="flex items-center gap-1 text-[10px] font-black text-[var(--mk-ink)]/60">
+                                                    <ImageIcon className="w-3.5 h-3.5" /> +{item.gallery.length} Foto
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                            </Link>
-                        ))}
+                                </Link>
+                            )
+                        })}
                     </div>
                 )}
             </div>

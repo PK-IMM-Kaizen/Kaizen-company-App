@@ -1,13 +1,29 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
-import { Plus, Edit2, Trash2, ArrowLeft, AlertTriangle, Search, Calendar, Link as LinkIcon, Image as ImageIcon, RefreshCw } from 'lucide-react'
+import {
+    Plus,
+    Edit2,
+    Trash2,
+    ArrowLeft,
+    AlertTriangle,
+    Search,
+    Calendar,
+    Link as LinkIcon,
+    Image as ImageIcon,
+    RefreshCw,
+    Upload,
+    X,
+    FileText,
+    User
+} from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
 import Swal from 'sweetalert2'
 
 export interface AppNewsItem {
     id: number
     title: string
+    slug: string
     excerpt: string
     content: string
     category: string
@@ -17,6 +33,8 @@ export interface AppNewsItem {
     gallery: string[]
     status: 'draft' | 'published'
     pwmuUrl: string
+    author: string
+    newsType: 'pwmu' | 'internal'
 }
 
 const Toast = Swal.mixin({
@@ -26,10 +44,10 @@ const Toast = Swal.mixin({
     timer: 3000,
     timerProgressBar: true,
     didOpen: (toast) => {
-        toast.onmouseenter = Swal.stopTimer;
-        toast.onmouseleave = Swal.resumeTimer;
+        toast.onmouseenter = Swal.stopTimer
+        toast.onmouseleave = Swal.resumeTimer
     }
-});
+})
 
 export default function AdminBeritaPage() {
     const [role, setRole] = useState<string>('superadmin')
@@ -40,6 +58,13 @@ export default function AdminBeritaPage() {
     const [editItem, setEditItem] = useState<AppNewsItem | null>(null)
     const [search, setSearch] = useState('')
     const [deleteId, setDeleteId] = useState<number | null>(null)
+
+    const [coverFile, setCoverFile] = useState<File | null>(null)
+    const [coverPreview, setCoverPreview] = useState<string>('')
+
+    const [existingGallery, setExistingGallery] = useState<string[]>([])
+    const [newGalleryFiles, setNewGalleryFiles] = useState<File[]>([])
+    const [newGalleryPreviews, setNewGalleryPreviews] = useState<string[]>([])
 
     const supabase = useMemo(
         () =>
@@ -52,15 +77,17 @@ export default function AdminBeritaPage() {
 
     const [form, setForm] = useState({
         title: '',
+        slug: '',
         excerpt: '',
         content: '',
-        category: 'Bidang HPKP',
+        category: 'Informasi Publik',
         date: '',
         publishDate: '',
         cover: '',
-        galleryUrls: '',
         status: 'draft' as 'draft' | 'published',
-        pwmuUrl: ''
+        pwmuUrl: '',
+        author: 'Masukkan Nama',
+        newsType: 'internal' as 'pwmu' | 'internal'
     })
 
     useEffect(() => {
@@ -83,15 +110,18 @@ export default function AdminBeritaPage() {
                 const formattedNews: AppNewsItem[] = data.map((item: any) => ({
                     id: item.id,
                     title: item.title || '',
+                    slug: item.slug || '',
                     excerpt: item.excerpt || '',
                     content: item.content || '',
                     category: item.category || 'Bidang HPKP',
                     date: item.date || '',
                     publishDate: item.publish_date || '',
                     cover: item.cover || '',
-                    gallery: item.gallery || [],
+                    gallery: Array.isArray(item.gallery) ? item.gallery : [],
                     status: item.status || 'draft',
-                    pwmuUrl: item.pwmu_url || ''
+                    pwmuUrl: item.pwmu_url || '',
+                    author: item.author || '',
+                    newsType: item.news_type || (item.pwmu_url ? 'pwmu' : 'internal')
                 }))
                 setNews(formattedNews)
             }
@@ -128,15 +158,48 @@ export default function AdminBeritaPage() {
         }
     }
 
+    const generateSlug = (text: string) => {
+        return text
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)+/g, '')
+    }
+
+    const handleTitleChange = (titleVal: string) => {
+        setForm(f => ({
+            ...f,
+            title: titleVal,
+            slug: view === 'create' ? generateSlug(titleVal) : f.slug
+        }))
+    }
+
     const filtered = news.filter(n => n.title.toLowerCase().includes(search.toLowerCase()))
     const canPublish = role === 'superadmin' || role === 'bpi' || role === 'medkom'
 
+    const resetMediaStates = () => {
+        setCoverFile(null)
+        setCoverPreview('')
+        setExistingGallery([])
+        setNewGalleryFiles([])
+        setNewGalleryPreviews([])
+    }
+
     const startCreate = () => {
         setForm({
-            title: '', excerpt: '', content: '', category: 'Bidang HPKP',
-            date: '', publishDate: '', cover: '', galleryUrls: '',
-            status: 'draft', pwmuUrl: ''
+            title: '',
+            slug: '',
+            excerpt: '',
+            content: '',
+            category: 'Bidang HPKP',
+            date: '',
+            publishDate: '',
+            cover: '',
+            status: 'draft',
+            pwmuUrl: '',
+            author: '',
+            newsType: 'internal'
         })
+        resetMediaStates()
         setEditItem(null)
         setView('create')
     }
@@ -145,17 +208,69 @@ export default function AdminBeritaPage() {
         setEditItem(item)
         setForm({
             title: item.title,
+            slug: item.slug || generateSlug(item.title),
             excerpt: item.excerpt,
             content: item.content,
             category: item.category,
             date: item.date ?? '',
             publishDate: item.publishDate ?? '',
             cover: item.cover ?? '',
-            galleryUrls: item.gallery ? item.gallery.join('\n') : '',
             status: item.status,
-            pwmuUrl: item.pwmuUrl || ''
+            pwmuUrl: item.pwmuUrl || '',
+            author: item.author || '',
+            newsType: item.newsType || (item.pwmuUrl ? 'pwmu' : 'internal')
         })
+        setCoverFile(null)
+        setCoverPreview(item.cover ?? '')
+        setExistingGallery(item.gallery || [])
+        setNewGalleryFiles([])
+        setNewGalleryPreviews([])
         setView('edit')
+    }
+
+    const handleCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0]
+        if (file) {
+            setCoverFile(file)
+            setCoverPreview(URL.createObjectURL(file))
+        }
+    }
+
+    const handleGalleryFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = Array.from(e.target.files || [])
+        if (files.length > 0) {
+            setNewGalleryFiles(prev => [...prev, ...files])
+            const previews = files.map(file => URL.createObjectURL(file))
+            setNewGalleryPreviews(prev => [...prev, ...previews])
+        }
+        e.target.value = ''
+    }
+
+    const removeExistingGalleryImage = (indexToRemove: number) => {
+        setExistingGallery(prev => prev.filter((_, idx) => idx !== indexToRemove))
+    }
+
+    const removeNewGalleryImage = (indexToRemove: number) => {
+        setNewGalleryFiles(prev => prev.filter((_, idx) => idx !== indexToRemove))
+        setNewGalleryPreviews(prev => prev.filter((_, idx) => idx !== indexToRemove))
+    }
+
+    const uploadImageToSupabase = async (file: File, folder: string): Promise<string> => {
+        const fileExt = file.name.split('.').pop()
+        const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`
+        const filePath = `${folder}/${fileName}`
+
+        const { error: uploadError } = await supabase.storage
+            .from('news_images')
+            .upload(filePath, file)
+
+        if (uploadError) throw uploadError
+
+        const { data: { publicUrl } } = supabase.storage
+            .from('news_images')
+            .getPublicUrl(filePath)
+
+        return publicUrl
     }
 
     const handleSave = async () => {
@@ -168,26 +283,40 @@ export default function AdminBeritaPage() {
         }
 
         setIsSaving(true)
-        const galleryArray = form.galleryUrls
-            .split('\n')
-            .map(url => url.trim())
-            .filter(url => url !== '')
-
-        const payload = {
-            title: form.title,
-            excerpt: form.excerpt,
-            content: form.content,
-            category: form.category,
-            date: form.date,
-            publish_date: form.publishDate,
-            cover: form.cover,
-            gallery: galleryArray,
-            status: form.status,
-            pwmu_url: form.pwmuUrl,
-            updated_at: new Date().toISOString()
-        }
 
         try {
+            let finalCoverUrl = form.cover
+            if (coverFile) {
+                finalCoverUrl = await uploadImageToSupabase(coverFile, 'covers')
+            }
+
+            let uploadedGalleryUrls: string[] = []
+            if (newGalleryFiles.length > 0) {
+                uploadedGalleryUrls = await Promise.all(
+                    newGalleryFiles.map(file => uploadImageToSupabase(file, 'galleries'))
+                )
+            }
+
+            const finalGalleryArray = [...existingGallery, ...uploadedGalleryUrls]
+            const finalSlug = form.slug.trim() || `${generateSlug(form.title)}-${Date.now().toString().slice(-4)}`
+
+            const payload = {
+                title: form.title,
+                slug: finalSlug,
+                excerpt: form.excerpt,
+                content: form.content,
+                category: form.category,
+                date: form.date,
+                publish_date: form.publishDate,
+                cover: finalCoverUrl,
+                gallery: finalGalleryArray,
+                status: form.status,
+                pwmu_url: form.newsType === 'pwmu' ? form.pwmuUrl : '',
+                author: form.author || '',
+                news_type: form.newsType,
+                updated_at: new Date().toISOString()
+            }
+
             if (view === 'create') {
                 const { error } = await supabase.from('news').insert([payload])
                 if (error) throw error
@@ -198,7 +327,6 @@ export default function AdminBeritaPage() {
                     icon: 'success',
                     title: 'Berita berhasil ditambahkan!'
                 })
-
             } else if (editItem) {
                 const { error } = await supabase
                     .from('news')
@@ -215,8 +343,10 @@ export default function AdminBeritaPage() {
             }
 
             await fetchNews()
+            resetMediaStates()
             setView('list')
         } catch (error: any) {
+            console.error('Error saving news:', error)
             Toast.fire({
                 icon: 'error',
                 title: `Gagal menyimpan: ${error.message}`
@@ -243,7 +373,6 @@ export default function AdminBeritaPage() {
                 icon: 'success',
                 title: 'Berita berhasil dihapus!'
             })
-
         } catch (error: any) {
             Toast.fire({
                 icon: 'error',
@@ -258,6 +387,7 @@ export default function AdminBeritaPage() {
                 <div className="flex items-center gap-3">
                     <button
                         onClick={() => setView('list')}
+                        disabled={isSaving}
                         className="text-xs font-black text-[var(--text-primary)] uppercase tracking-widest hover:border-[var(--mk-ink)] hover:shadow-[2px_2px_0_var(--border)] flex items-center gap-2 font-display transition-all bg-[var(--surface)] px-4 py-2 rounded-xl border-2 border-[var(--border-strong)] cursor-pointer"
                     >
                         <ArrowLeft className="w-4 h-4 text-[var(--primary)]" /> Kembali
@@ -273,41 +403,70 @@ export default function AdminBeritaPage() {
 
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 mt-2">
                         <div className="lg:col-span-2 space-y-5 sm:space-y-6">
-                            <div className="p-4 sm:p-5 bg-blue-50/50 border-2 border-blue-200 shadow-[3px_3px_0_#bfdbfe] rounded-xl space-y-4 mb-4 sm:mb-6">
-                                <h3 className="text-xs font-black uppercase tracking-widest text-blue-700 font-display flex items-center gap-2.5">
-                                    <div className="bg-blue-600 text-white p-1 rounded-md">
-                                        <LinkIcon className="w-4 h-4 shrink-0" />
-                                    </div>
-                                    Sumber PWMU.CO
-                                </h3>
-                                <div>
-                                    <label className="block text-[10px] font-black text-blue-900 mb-2 uppercase tracking-widest">
-                                        URL Berita Asli
-                                    </label>
-                                    <input
-                                        className="w-full px-4 py-3 rounded-xl border-2 border-blue-200 bg-white text-blue-900 focus:outline-none focus:border-blue-500 focus:shadow-[3px_3px_0_#93c5fd] transition-all text-xs sm:text-sm font-medium placeholder-blue-300"
-                                        value={form.pwmuUrl}
-                                        onChange={e => setForm(f => ({ ...f, pwmuUrl: e.target.value }))}
-                                        placeholder="https://pwmu.co/..."
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-[10px] font-black text-blue-900 mb-2 uppercase tracking-widest">
-                                        URL Gambar Cover
-                                    </label>
-                                    <input
-                                        className="w-full px-4 py-3 rounded-xl border-2 border-blue-200 bg-white text-blue-900 focus:outline-none focus:border-blue-500 focus:shadow-[3px_3px_0_#93c5fd] transition-all text-xs sm:text-sm font-medium placeholder-blue-300"
-                                        value={form.cover}
-                                        onChange={e => setForm(f => ({ ...f, cover: e.target.value }))}
-                                        placeholder="https://pwmu.co/wp-content/uploads/..."
-                                    />
-                                    {form.cover && (
-                                        <div className="mt-3 relative w-32 aspect-[16/9] rounded-lg overflow-hidden border-2 border-blue-200 shadow-[2px_2px_0_#bfdbfe]">
-                                            <img src={form.cover} alt="Preview" className="w-full h-full object-cover" />
+                            <div className="p-4 bg-[var(--surface)] border-2 border-[var(--border-strong)] rounded-xl">
+                                <label className="block text-[10px] font-black text-[var(--text-primary)] mb-3 font-display uppercase tracking-widest">
+                                    Jenis Publikasi Berita
+                                </label>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setForm(f => ({ ...f, newsType: 'internal' }))}
+                                        className={`p-3.5 rounded-xl border-2 text-left transition-all flex items-center gap-3 cursor-pointer ${
+                                            form.newsType === 'internal'
+                                                ? 'bg-[var(--primary)] text-white border-[var(--mk-ink)] shadow-[3px_3px_0_var(--mk-ink)] -translate-y-0.5'
+                                                : 'bg-[var(--background)] text-[var(--text-primary)] border-[var(--border-strong)] hover:border-[var(--mk-ink)]'
+                                        }`}
+                                    >
+                                        <FileText className="w-5 h-5 shrink-0" />
+                                        <div>
+                                            <div className="text-xs font-black uppercase tracking-wider font-display">Berita Internal Kaizen</div>
+                                            <div className={`text-[10px] mt-0.5 ${form.newsType === 'internal' ? 'text-white/80' : 'text-[var(--text-muted)]'}`}>
+                                                Tulis artikel & upload foto langsung
+                                            </div>
                                         </div>
-                                    )}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setForm(f => ({ ...f, newsType: 'pwmu' }))}
+                                        className={`p-3.5 rounded-xl border-2 text-left transition-all flex items-center gap-3 cursor-pointer ${
+                                            form.newsType === 'pwmu'
+                                                ? 'bg-blue-600 text-white border-[var(--mk-ink)] shadow-[3px_3px_0_var(--mk-ink)] -translate-y-0.5'
+                                                : 'bg-[var(--background)] text-[var(--text-primary)] border-[var(--border-strong)] hover:border-[var(--mk-ink)]'
+                                        }`}
+                                    >
+                                        <LinkIcon className="w-5 h-5 shrink-0" />
+                                        <div>
+                                            <div className="text-xs font-black uppercase tracking-wider font-display">Sinkronisasi PWMU.CO</div>
+                                            <div className={`text-[10px] mt-0.5 ${form.newsType === 'pwmu' ? 'text-white/80' : 'text-[var(--text-muted)]'}`}>
+                                                Tautkan berita eksternal dari PWMU
+                                            </div>
+                                        </div>
+                                    </button>
                                 </div>
                             </div>
+
+                            {form.newsType === 'pwmu' && (
+                                <div className="p-4 sm:p-5 bg-blue-50/60 border-2 border-blue-300 shadow-[3px_3px_0_#bfdbfe] rounded-xl space-y-4">
+                                    <h3 className="text-xs font-black uppercase tracking-widest text-blue-700 font-display flex items-center gap-2.5">
+                                        <div className="bg-blue-600 text-white p-1 rounded-md">
+                                            <LinkIcon className="w-4 h-4 shrink-0" />
+                                        </div>
+                                        Tautan PWMU.CO
+                                    </h3>
+                                    <div>
+                                        <label className="block text-[10px] font-black text-blue-900 mb-2 uppercase tracking-widest">
+                                            URL Berita Asli PWMU
+                                        </label>
+                                        <input
+                                            className="w-full px-4 py-3 rounded-xl border-2 border-blue-200 bg-white text-blue-900 focus:outline-none focus:border-blue-500 focus:shadow-[3px_3px_0_#93c5fd] transition-all text-xs sm:text-sm font-medium placeholder-blue-300"
+                                            value={form.pwmuUrl}
+                                            onChange={e => setForm(f => ({ ...f, pwmuUrl: e.target.value }))}
+                                            placeholder="https://pwmu.co/..."
+                                        />
+                                    </div>
+                                </div>
+                            )}
 
                             <div>
                                 <label className="block text-[10px] font-black text-[var(--text-primary)] mb-2 font-display uppercase tracking-widest">
@@ -316,10 +475,35 @@ export default function AdminBeritaPage() {
                                 <input
                                     className="w-full px-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--background)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] focus:shadow-[3px_3px_0_rgba(200,16,46,0.15)] transition-all text-xs sm:text-sm font-bold placeholder-[var(--text-muted)]"
                                     value={form.title}
-                                    onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+                                    onChange={e => handleTitleChange(e.target.value)}
                                     placeholder="Masukkan judul berita..."
                                     required
                                 />
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-[10px] font-black text-[var(--text-primary)] mb-2 font-display uppercase tracking-widest">
+                                        Slug URL (Otomatis)
+                                    </label>
+                                    <input
+                                        className="w-full px-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--text-secondary)] focus:outline-none focus:border-[var(--primary)] transition-all text-xs font-mono font-bold"
+                                        value={form.slug}
+                                        onChange={e => setForm(f => ({ ...f, slug: generateSlug(e.target.value) }))}
+                                        placeholder="judul-berita-otomatis"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-black text-[var(--text-primary)] mb-2 font-display uppercase tracking-widest flex items-center gap-1.5">
+                                        <User className="w-3.5 h-3.5 text-[var(--primary)]" /> Penulis / Redaksi
+                                    </label>
+                                    <input
+                                        className="w-full px-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--background)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] transition-all text-xs sm:text-sm font-bold"
+                                        value={form.author}
+                                        onChange={e => setForm(f => ({ ...f, author: e.target.value }))}
+                                        placeholder="Nama Penulis"
+                                    />
+                                </div>
                             </div>
 
                             <div>
@@ -331,27 +515,135 @@ export default function AdminBeritaPage() {
                                     rows={3}
                                     value={form.excerpt}
                                     onChange={e => setForm(f => ({ ...f, excerpt: e.target.value }))}
-                                    placeholder="Ringkasan singkat atau paragraf pertama berita..."
+                                    placeholder="Ringkasan singkat atau paragraf pembuka berita..."
                                     style={{ resize: 'vertical' }}
                                 />
                             </div>
 
                             <div>
                                 <label className="block text-[10px] font-black text-[var(--text-primary)] mb-2 font-display uppercase tracking-widest">
-                                    Isi Berita
+                                    Isi Berita Lengkap
                                 </label>
                                 <textarea
                                     className="w-full px-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--background)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] focus:shadow-[3px_3px_0_rgba(200,16,46,0.15)] transition-all text-xs sm:text-sm font-medium placeholder-[var(--text-muted)] leading-relaxed"
-                                    rows={10}
+                                    rows={12}
                                     value={form.content}
                                     onChange={e => setForm(f => ({ ...f, content: e.target.value }))}
-                                    placeholder="Tuliskan isi berita di sini..."
+                                    placeholder="Tuliskan isi lengkap berita di sini..."
                                     style={{ resize: 'vertical' }}
                                 />
                             </div>
                         </div>
 
                         <div className="space-y-5 sm:space-y-6">
+                            <div className="p-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface)] space-y-3">
+                                <label className="block text-[10px] font-black text-[var(--text-primary)] font-display uppercase tracking-widest flex items-center gap-1.5">
+                                    <ImageIcon className="w-3.5 h-3.5 text-[var(--primary)]" /> Gambar Cover Utama
+                                </label>
+
+                                {coverPreview ? (
+                                    <div className="relative w-full aspect-[16/10] rounded-xl overflow-hidden border-2 border-[var(--mk-ink)] shadow-[3px_3px_0_var(--mk-ink)] bg-white">
+                                        <img src={coverPreview} alt="Cover Preview" className="w-full h-full object-cover" />
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setCoverFile(null)
+                                                setCoverPreview('')
+                                                setForm(f => ({ ...f, cover: '' }))
+                                            }}
+                                            className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-lg border-2 border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] hover:bg-red-700 cursor-pointer"
+                                            title="Hapus Cover"
+                                        >
+                                            <X className="w-3.5 h-3.5 stroke-[3px]" />
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <label className="flex flex-col items-center justify-center w-full aspect-[16/10] border-2 border-dashed border-[var(--border-strong)] rounded-xl bg-[var(--background)] hover:border-[var(--primary)] hover:bg-[var(--surface-2)] transition-all cursor-pointer p-4 text-center">
+                                        <Upload className="w-6 h-6 text-[var(--primary)] mb-2" />
+                                        <span className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider font-display">
+                                            Pilih Foto Cover
+                                        </span>
+                                        <span className="text-[10px] text-[var(--text-muted)] mt-1">PNG, JPG, WEBP</span>
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={handleCoverChange}
+                                            className="hidden"
+                                        />
+                                    </label>
+                                )}
+
+                                <div>
+                                    <input
+                                        type="text"
+                                        className="w-full px-3 py-2 rounded-lg border-2 border-[var(--border-strong)] bg-[var(--background)] text-[var(--text-primary)] text-[11px] font-medium placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+                                        value={form.cover}
+                                        onChange={e => {
+                                            setForm(f => ({ ...f, cover: e.target.value }))
+                                            if (!coverFile) setCoverPreview(e.target.value)
+                                        }}
+                                        placeholder="Atau tempel URL gambar cover..."
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="p-4 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface)] space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <label className="text-[10px] font-black text-[var(--text-primary)] font-display uppercase tracking-widest flex items-center gap-1.5">
+                                        <ImageIcon className="w-3.5 h-3.5 text-[var(--primary)]" /> Galeri Foto ({existingGallery.length + newGalleryPreviews.length})
+                                    </label>
+                                    <label className="px-3 py-1.5 bg-[var(--accent-light)] text-[var(--mk-ink)] border-2 border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer hover:-translate-y-0.5 transition-all flex items-center gap-1 font-display">
+                                        <Plus className="w-3 h-3 stroke-[3px]" /> Tambah Foto
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            multiple
+                                            onChange={handleGalleryFilesChange}
+                                            className="hidden"
+                                        />
+                                    </label>
+                                </div>
+
+                                {(existingGallery.length > 0 || newGalleryPreviews.length > 0) ? (
+                                    <div className="grid grid-cols-3 gap-2.5 pt-1">
+                                        {existingGallery.map((url, idx) => (
+                                            <div key={`existing-${idx}`} className="relative aspect-square rounded-lg overflow-hidden border-2 border-[var(--border-strong)] bg-white group">
+                                                <img src={url} alt={`Gallery ${idx}`} className="w-full h-full object-cover" />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removeExistingGalleryImage(idx)}
+                                                    className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-md border border-[var(--mk-ink)] opacity-90 hover:opacity-100 cursor-pointer"
+                                                    title="Hapus Foto"
+                                                >
+                                                    <X className="w-3 h-3 stroke-[3px]" />
+                                                </button>
+                                            </div>
+                                        ))}
+
+                                        {newGalleryPreviews.map((previewUrl, idx) => (
+                                            <div key={`new-${idx}`} className="relative aspect-square rounded-lg overflow-hidden border-2 border-[var(--primary)] bg-white">
+                                                <img src={previewUrl} alt={`New Gallery ${idx}`} className="w-full h-full object-cover" />
+                                                <span className="absolute bottom-1 left-1 bg-[var(--primary)] text-white text-[8px] font-black px-1.5 py-0.5 rounded uppercase">
+                                                    Baru
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removeNewGalleryImage(idx)}
+                                                    className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-md border border-[var(--mk-ink)] cursor-pointer"
+                                                    title="Batal Upload Foto"
+                                                >
+                                                    <X className="w-3 h-3 stroke-[3px]" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <p className="text-[11px] text-[var(--text-muted)] font-medium py-3 text-center border border-dashed border-[var(--border-strong)] rounded-lg bg-[var(--background)]">
+                                        Belum ada foto dokumentasi tambahan. Klik <strong>+ Tambah Foto</strong> (bisa pilih banyak sekaligus).
+                                    </p>
+                                )}
+                            </div>
+
                             <div>
                                 <label className="block text-[10px] font-black text-[var(--text-primary)] mb-2 font-display uppercase tracking-widest">
                                     Kategori
@@ -361,13 +653,13 @@ export default function AdminBeritaPage() {
                                     value={form.category}
                                     onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
                                 >
-                                    {['Bidang HPKP', 'Bidang Kader', 'Organisasi', 'Medkom', 'Kewirausahaan', 'Keilmuan'].map(c => (
+                                    {['Bidang HPKP', 'Bidang Kader', 'Organisasi', 'Medkom', 'Kewirausahaan', 'Bidang RPK'].map(c => (
                                         <option key={c} value={c}>{c}</option>
                                     ))}
                                 </select>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
                                 <div>
                                     <label className="block text-[10px] font-black text-[var(--text-primary)] mb-2 font-display uppercase tracking-widest flex items-center gap-1.5">
                                         <Calendar className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" /> Tanggal Kegiatan
@@ -377,38 +669,21 @@ export default function AdminBeritaPage() {
                                         className="w-full px-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--background)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] focus:shadow-[3px_3px_0_rgba(200,16,46,0.15)] transition-all text-xs sm:text-sm font-medium placeholder-[var(--text-muted)]"
                                         value={form.date}
                                         onChange={e => setForm(f => ({ ...f, date: e.target.value }))}
-                                        placeholder="Misal: 30 September 2026"
+                                        placeholder="Misal: 22 November 2026"
                                     />
                                 </div>
                                 <div>
                                     <label className="block text-[10px] font-black text-[var(--text-primary)] mb-2 font-display uppercase tracking-widest flex items-center gap-1.5">
-                                        <Calendar className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" /> Tanggal Rilis PWMU
+                                        <Calendar className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" /> Tanggal Rilis
                                     </label>
                                     <input
                                         type="text"
                                         className="w-full px-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--background)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] focus:shadow-[3px_3px_0_rgba(200,16,46,0.15)] transition-all text-xs sm:text-sm font-medium placeholder-[var(--text-muted)]"
                                         value={form.publishDate}
                                         onChange={e => setForm(f => ({ ...f, publishDate: e.target.value }))}
-                                        placeholder="Misal: 01 Oktober 2026"
+                                        placeholder="Misal: 23 November 2026"
                                     />
                                 </div>
-                            </div>
-
-                            <div>
-                                <label className="block text-[10px] font-black text-[var(--text-primary)] mb-2 font-display uppercase tracking-widest flex items-center gap-1.5">
-                                    <ImageIcon className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" /> URL Galeri Tambahan
-                                </label>
-                                <textarea
-                                    className="w-full px-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--background)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] focus:shadow-[3px_3px_0_rgba(200,16,46,0.15)] transition-all text-xs font-mono font-medium placeholder-[var(--text-muted)]"
-                                    rows={4}
-                                    value={form.galleryUrls}
-                                    onChange={e => setForm(f => ({ ...f, galleryUrls: e.target.value }))}
-                                    placeholder="https://...&#10;https://..."
-                                    style={{ resize: 'vertical' }}
-                                />
-                                <p className="text-[10px] text-[var(--text-secondary)] mt-1.5 font-medium">
-                                    Masukkan 1 URL gambar per baris (tekan Enter untuk URL baru).
-                                </p>
                             </div>
 
                             <div>
@@ -433,7 +708,7 @@ export default function AdminBeritaPage() {
                                     className="w-full py-3.5 px-4 bg-[var(--primary)] text-white text-xs font-black tracking-widest uppercase rounded-xl border-2 border-transparent hover:border-[var(--mk-ink)] shadow-[3px_3px_0_rgba(200,16,46,0.2)] hover:shadow-[3px_3px_0_var(--mk-ink)] transition-all flex justify-center items-center gap-2 cursor-pointer font-display hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
                                 >
                                     {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : null}
-                                    {isSaving ? 'Memproses...' : (view === 'create' ? 'Simpan Berita' : 'Simpan Perubahan')}
+                                    {isSaving ? 'Mengunggah & Menyimpan...' : (view === 'create' ? 'Simpan Berita' : 'Simpan Perubahan')}
                                 </button>
                                 <button
                                     onClick={() => setView('list')}
@@ -462,7 +737,7 @@ export default function AdminBeritaPage() {
                         </span>
                     </h2>
                     <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1.5 font-medium">
-                        Sinkronisasi data berita dengan PWMU.CO
+                        Kelola berita internal Kaizen & sinkronisasi PWMU.CO
                     </p>
                 </div>
                 <div className="flex gap-3 w-full sm:w-auto">
@@ -535,10 +810,11 @@ export default function AdminBeritaPage() {
                             <p className="text-sm text-[var(--text-muted)] font-black uppercase tracking-widest">Tidak ada berita yang ditemukan.</p>
                         </div>
                     ) : (
-                        <table className="w-full text-left border-collapse min-w-[650px]">
+                        <table className="w-full text-left border-collapse min-w-[720px]">
                             <thead>
                             <tr className="bg-[var(--surface)] border-b-2 border-[var(--border-strong)] text-[10px] sm:text-xs text-[var(--text-primary)] uppercase tracking-widest font-display">
                                 <th className="p-4 sm:p-5 font-black pl-5 sm:pl-6 min-w-[260px]">Detail Berita</th>
+                                <th className="p-4 sm:p-5 font-black">Sumber</th>
                                 <th className="p-4 sm:p-5 font-black">Kategori</th>
                                 <th className="p-4 sm:p-5 font-black hidden md:table-cell">Tanggal Rilis</th>
                                 <th className="p-4 sm:p-5 font-black">Status</th>
@@ -558,19 +834,28 @@ export default function AdminBeritaPage() {
                                                 )}
                                             </div>
                                             <div className="min-w-0 pt-0.5">
-                                                <a
-                                                    href={n.pwmuUrl || '#'}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="font-black text-xs sm:text-sm line-clamp-2 text-[var(--text-primary)] hover:text-[var(--primary)] font-display transition-colors"
-                                                >
+                                                <span className="font-black text-xs sm:text-sm line-clamp-2 text-[var(--text-primary)] font-display">
                                                     {n.title}
-                                                </a>
-                                                <p className="text-[10px] mt-1.5 text-[var(--text-secondary)] font-bold flex items-center gap-1.5 uppercase tracking-wide">
-                                                    <LinkIcon className="w-3 h-3 shrink-0" /> {n.pwmuUrl ? 'Sumber Terlampir' : 'Tidak Ada Link'}
+                                                </span>
+                                                <p className="text-[10px] mt-1.5 text-[var(--text-secondary)] font-bold flex items-center gap-2 uppercase tracking-wide">
+                                                    <span>Oleh: {n.author}</span>
+                                                    {n.gallery && n.gallery.length > 0 && (
+                                                        <span className="bg-[var(--surface-2)] px-1.5 py-0.5 rounded border border-[var(--border-strong)]">
+                                                            +{n.gallery.length} Foto
+                                                        </span>
+                                                    )}
                                                 </p>
                                             </div>
                                         </div>
+                                    </td>
+                                    <td className="p-4 sm:p-5 whitespace-nowrap">
+                                        <span className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider border-2 ${
+                                            n.newsType === 'pwmu'
+                                                ? 'bg-blue-50 text-blue-700 border-blue-400'
+                                                : 'bg-[var(--accent-light)] text-[var(--mk-ink)] border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)]'
+                                        }`}>
+                                            {n.newsType === 'pwmu' ? 'PWMU.CO' : 'Kaizen'}
+                                        </span>
                                     </td>
                                     <td className="p-4 sm:p-5">
                                         <span className="text-[9px] sm:text-[10px] font-black text-[var(--primary)] font-display uppercase tracking-widest bg-[var(--primary)]/10 px-3 py-1.5 rounded-lg border-2 border-[var(--primary)] shadow-[2px_2px_0_rgba(200,16,46,0.2)] whitespace-nowrap">

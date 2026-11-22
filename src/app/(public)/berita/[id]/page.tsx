@@ -1,7 +1,8 @@
 import Link from 'next/link'
+import Image from 'next/image'
 import type { Metadata } from 'next'
 import { createClient } from '@supabase/supabase-js'
-import { ArrowLeft, Calendar, Newspaper, ExternalLink, ChevronRight } from 'lucide-react'
+import { ArrowLeft, Calendar, Newspaper, ExternalLink, ChevronRight, User, Image as ImageIcon, Link as LinkIcon } from 'lucide-react'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
@@ -9,12 +10,12 @@ const supabase = createClient(supabaseUrl, supabaseKey)
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
     const resolvedParams = await params
-    const paramId = resolvedParams.id
+    const paramSlug = resolvedParams.id
 
     const { data: rawItem } = await supabase
         .from('news')
-        .select('title, content, cover')
-        .eq('id', paramId)
+        .select('title, content, cover, category, publish_date, author')
+        .eq('slug', paramSlug)
         .single()
 
     if (!rawItem) {
@@ -28,32 +29,38 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
         : 'Berita terbaru dari IMM Kaizen'
 
     return {
-        title: rawItem.title,
+        title: `${rawItem.title} | IMM Kaizen`,
         description: excerpt,
+        keywords: [rawItem.category || 'Berita', 'Berita IMM', 'IMM Kaizen', 'Muhammadiyah', rawItem.author || 'Redaksi'],
+        alternates: {
+            canonical: `/berita/${paramSlug}`,
+        },
         openGraph: {
             title: rawItem.title,
             description: excerpt,
             images: rawItem.cover ? [rawItem.cover] : ['/img/og-image.jpg'],
             type: 'article',
+            publishedTime: rawItem.publish_date,
+            authors: [rawItem.author || 'Tim Redaksi'],
         },
     }
 }
 
 export default async function DetailBerita({ params }: { params: Promise<{ id: string }> }) {
     const resolvedParams = await params
-    const paramId = resolvedParams.id
+    const paramSlug = resolvedParams.id
 
     const { data: rawItem, error } = await supabase
         .from('news')
         .select('*')
-        .eq('id', paramId)
+        .eq('slug', paramSlug)
         .single()
 
     const { data: rawRelated } = await supabase
         .from('news')
         .select('*')
         .eq('status', 'published')
-        .neq('id', paramId)
+        .neq('slug', paramSlug)
         .order('id', { ascending: false })
         .limit(3)
 
@@ -84,20 +91,42 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
         date: rawItem.date || '',
         publishDate: rawItem.publish_date || rawItem.created_at || '',
         cover: rawItem.cover || '',
-        pwmuUrl: rawItem.pwmu_url || ''
+        pwmuUrl: rawItem.pwmu_url || '',
+        author: rawItem.author || 'Tim Redaksi',
+        gallery: Array.isArray(rawItem.gallery) ? rawItem.gallery : []
     }
 
     const related = (rawRelated || []).map((r: any) => ({
         id: r.id,
         title: r.title,
+        slug: r.slug || r.id.toString(),
         category: r.category,
         cover: r.cover,
         publishDate: r.publish_date || r.created_at || '',
-        excerpt: r.excerpt || (r.content ? r.content.substring(0, 100) + '...' : '')
+        excerpt: r.excerpt || (r.content ? r.content.substring(0, 100) + '...' : ''),
+        newsType: r.news_type || (r.pwmu_url ? 'pwmu' : 'internal'),
+        pwmuUrl: r.pwmu_url || ''
     }))
+
+    const jsonLd = {
+        '@context': 'https://schema.org',
+        '@type': 'NewsArticle',
+        headline: item.title,
+        image: item.cover ? [item.cover] : [],
+        datePublished: item.publishDate,
+        author: [{
+            '@type': 'Person',
+            name: item.author
+        }]
+    }
 
     return (
         <div className="w-full mk-bg-light min-h-screen font-sans selection:bg-[var(--mk-yellow)] selection:text-[var(--mk-ink)]">
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+            />
+
             <div className="bg-[var(--mk-maroon-deep)] pt-28 sm:pt-36 pb-32 sm:pb-40 relative z-0 border-b-4 border-[var(--mk-yellow)] overflow-hidden">
                 <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle, var(--mk-yellow) 1.5px, transparent 1.5px)', backgroundSize: '24px 24px' }}></div>
                 <div className="relative max-w-5xl mx-auto px-4 sm:px-6">
@@ -117,34 +146,38 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
 
             <article className="max-w-5xl mx-auto px-4 sm:px-6 -mt-20 sm:-mt-24 relative z-10 mb-16 sm:mb-24">
                 <div className="bg-white border-2 border-[var(--mk-ink)] shadow-[6px_6px_0_var(--mk-ink)] sm:shadow-[12px_12px_0_var(--mk-ink)] rounded-2xl sm:rounded-3xl p-5 sm:p-8 lg:p-12">
-                    <div className="flex flex-wrap items-center gap-3 sm:gap-4 mb-8 sm:mb-10 pb-6 sm:pb-8 border-b-2 border-dashed border-[var(--mk-ink)]/30">
-                        <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-[var(--mk-ink)] bg-[var(--mk-yellow)] border-2 border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] px-3 py-1.5 rounded-lg font-display">
-                            {item.category}
-                        </span>
 
-                        <div className="flex flex-wrap items-center gap-4 text-[10px] sm:text-xs text-[var(--mk-ink)] font-bold uppercase tracking-wider font-display">
-                            {item.date && (
-                                <span className="flex items-center gap-1.5">
-                                    <Calendar className="w-4 h-4 text-[var(--mk-orange)]" />
-                                    <span className="opacity-60">Acara:</span> <span>{item.date}</span>
-                                </span>
-                            )}
-                            {item.date && item.publishDate && <span className="w-1.5 h-1.5 rounded-full bg-[var(--mk-ink)]/20 hidden sm:block"></span>}
-                            {item.publishDate && (
-                                <span className="flex items-center gap-1.5">
-                                    <Newspaper className="w-4 h-4 text-[var(--mk-orange)]" />
-                                    <span className="opacity-60">Rilis:</span> <span>{item.publishDate}</span>
-                                </span>
-                            )}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 sm:mb-10 pb-6 sm:pb-8 border-b-2 border-dashed border-[var(--mk-ink)]/30">
+                        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                            <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-[var(--mk-ink)] bg-[var(--mk-yellow)] border-2 border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] px-3 py-1.5 rounded-lg font-display">
+                                {item.category}
+                            </span>
+
+                            <div className="flex flex-wrap items-center gap-4 text-[10px] sm:text-xs text-[var(--mk-ink)] font-bold uppercase tracking-wider font-display">
+                                {item.publishDate && (
+                                    <span className="flex items-center gap-1.5">
+                                        <Newspaper className="w-4 h-4 text-[var(--mk-orange)]" />
+                                        <span className="opacity-60">Rilis:</span> <span>{item.publishDate}</span>
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 text-[10px] sm:text-xs text-[var(--mk-ink)] font-black uppercase tracking-wider font-display bg-[var(--mk-light)] border-2 border-[var(--mk-ink)] px-3 py-1.5 rounded-lg">
+                            <User className="w-4 h-4 text-[var(--mk-maroon)]" />
+                            Oleh: {item.author}
                         </div>
                     </div>
 
                     {item.cover && (
                         <div className="w-full aspect-[4/3] sm:aspect-[16/9] bg-[var(--mk-ink)] mb-8 sm:mb-12 overflow-hidden rounded-xl border-2 border-[var(--mk-ink)] shadow-[4px_4px_0_var(--mk-ink)] relative group">
-                            <img
+                            <Image
                                 src={item.cover}
                                 alt={item.title}
-                                className="w-full h-full object-cover transition-all duration-500 grayscale-0 lg:grayscale group-hover:grayscale-0"
+                                fill
+                                sizes="(max-width: 1024px) 100vw, 1024px"
+                                className="object-cover transition-all duration-500 grayscale-0 lg:grayscale group-hover:grayscale-0"
+                                priority
                             />
                         </div>
                     )}
@@ -152,6 +185,28 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
                     <div className="prose prose-sm sm:prose-base lg:prose-lg max-w-none mb-12 sm:mb-16 text-[var(--mk-ink)] leading-relaxed whitespace-pre-line font-medium selection:bg-[var(--mk-orange)] selection:text-white">
                         <p className="leading-[1.8] sm:leading-[1.8]">{item.content}</p>
                     </div>
+
+                    {item.gallery.length > 0 && (
+                        <div className="mb-12 sm:mb-16 pt-8 border-t-2 border-dashed border-[var(--mk-ink)]/30">
+                            <h3 className="text-lg sm:text-xl font-black font-display text-[var(--mk-ink)] uppercase mb-6 flex items-center gap-2 tracking-tight">
+                                <ImageIcon className="w-5 h-5 text-[var(--mk-orange)]" />
+                                Galeri Dokumentasi
+                            </h3>
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
+                                {item.gallery.map((imgUrl: string, index: number) => (
+                                    <div key={index} className="aspect-square relative bg-[var(--mk-light)] border-2 border-[var(--mk-ink)] rounded-xl overflow-hidden shadow-[4px_4px_0_var(--mk-ink)] hover:-translate-y-1 hover:shadow-[6px_6px_0_var(--mk-orange)] transition-all cursor-pointer">
+                                        <Image
+                                            src={imgUrl}
+                                            alt={`Galeri ${index + 1} - ${item.title}`}
+                                            fill
+                                            sizes="(max-width: 768px) 50vw, 33vw"
+                                            className="object-cover hover:scale-110 transition-transform duration-500"
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
 
                     {item.pwmuUrl && (
                         <div className="bg-[var(--mk-light)] border-2 border-[var(--mk-ink)] p-5 sm:p-8 rounded-2xl flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-6 justify-between border-dashed">
@@ -195,43 +250,58 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-                            {related.map(r => (
-                                <Link
-                                    key={r.id}
-                                    href={`/berita/${r.id}`}
-                                    className="group cursor-pointer flex flex-col h-full bg-white border-2 border-[var(--mk-ink)] rounded-2xl overflow-hidden shadow-[4px_4px_0_var(--mk-ink)] sm:shadow-[6px_6px_0_var(--mk-ink)] hover:shadow-[6px_6px_0_var(--mk-orange)] md:hover:shadow-[8px_8px_0_var(--mk-orange)] hover:-translate-y-1.5 transition-all duration-300"
-                                >
-                                    <div className="relative aspect-[4/3] overflow-hidden bg-[var(--mk-ink)] border-b-2 border-[var(--mk-ink)]">
-                                        {r.cover ? (
-                                            <img
-                                                src={r.cover}
-                                                alt={r.title}
-                                                className="w-full h-full object-cover transition-all duration-500 grayscale-0 lg:grayscale group-hover:grayscale-0"
-                                            />
-                                        ) : (
-                                            <div className="w-full h-full flex items-center justify-center bg-gray-100">
-                                                <Newspaper className="w-10 h-10 text-[var(--mk-ink)]/20" />
-                                            </div>
-                                        )}
-                                        <div className="absolute top-3 left-3 bg-[var(--mk-yellow)] text-[var(--mk-ink)] border-2 border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] text-[9px] sm:text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display">
-                                            {r.category}
-                                        </div>
-                                    </div>
+                            {related.map(r => {
+                                const targetUrl = r.newsType === 'pwmu' ? r.pwmuUrl : `/berita/${r.slug}`
+                                const isExternal = r.newsType === 'pwmu'
 
-                                    <div className="p-4 sm:p-5 lg:p-6 flex flex-col flex-grow relative bg-white mk-bg-light">
-                                        <div className="text-[10px] sm:text-[11px] text-[var(--mk-ink)]/60 font-black uppercase tracking-widest mb-2.5 flex items-center gap-1.5 font-display">
-                                            <Calendar className="w-3.5 h-3.5 text-[var(--mk-orange)]" />
-                                            <span>Rilis: {r.publishDate || '-'}</span>
+                                return (
+                                    <Link
+                                        key={r.id}
+                                        href={targetUrl}
+                                        target={isExternal ? "_blank" : "_self"}
+                                        rel={isExternal ? "noopener noreferrer" : ""}
+                                        className="group cursor-pointer flex flex-col h-full bg-white border-2 border-[var(--mk-ink)] rounded-2xl overflow-hidden shadow-[4px_4px_0_var(--mk-ink)] sm:shadow-[6px_6px_0_var(--mk-ink)] hover:shadow-[6px_6px_0_var(--mk-orange)] md:hover:shadow-[8px_8px_0_var(--mk-orange)] hover:-translate-y-1.5 transition-all duration-300"
+                                    >
+                                        <div className="relative aspect-[4/3] overflow-hidden bg-[var(--mk-ink)] border-b-2 border-[var(--mk-ink)]">
+                                            {r.cover ? (
+                                                <Image
+                                                    src={r.cover}
+                                                    alt={r.title}
+                                                    fill
+                                                    sizes="(max-width: 768px) 100vw, 33vw"
+                                                    className="object-cover transition-all duration-500 grayscale-0 lg:grayscale group-hover:grayscale-0"
+                                                />
+                                            ) : (
+                                                <div className="w-full h-full flex items-center justify-center bg-gray-100">
+                                                    <Newspaper className="w-10 h-10 text-[var(--mk-ink)]/20" />
+                                                </div>
+                                            )}
+                                            <div className="absolute top-3 left-3 bg-[var(--mk-yellow)] text-[var(--mk-ink)] border-2 border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] text-[9px] sm:text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display">
+                                                {r.category}
+                                            </div>
+
+                                            {isExternal && (
+                                                <div className="absolute top-3 right-3 bg-blue-600 text-white border-2 border-blue-900 shadow-[2px_2px_0_currentColor] text-[9px] sm:text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display flex items-center gap-1">
+                                                    <LinkIcon className="w-3 h-3" /> PWMU.CO
+                                                </div>
+                                            )}
                                         </div>
-                                        <h4 className="font-black font-display text-[var(--mk-ink)] text-lg sm:text-xl leading-tight mb-3 group-hover:text-[var(--mk-orange)] transition-colors uppercase tracking-tight line-clamp-2">
-                                            {r.title}
-                                        </h4>
-                                        <p className="text-xs sm:text-sm text-[var(--mk-ink)] font-medium leading-relaxed line-clamp-2 opacity-80">
-                                            {r.excerpt}
-                                        </p>
-                                    </div>
-                                </Link>
-                            ))}
+
+                                        <div className="p-4 sm:p-5 lg:p-6 flex flex-col flex-grow relative bg-white mk-bg-light">
+                                            <div className="text-[10px] sm:text-[11px] text-[var(--mk-ink)]/60 font-black uppercase tracking-widest mb-2.5 flex items-center gap-1.5 font-display">
+                                                <Calendar className="w-3.5 h-3.5 text-[var(--mk-orange)]" />
+                                                <span>Rilis: {r.publishDate || '-'}</span>
+                                            </div>
+                                            <h4 className="font-black font-display text-[var(--mk-ink)] text-lg sm:text-xl leading-tight mb-3 group-hover:text-[var(--mk-orange)] transition-colors uppercase tracking-tight line-clamp-2">
+                                                {r.title}
+                                            </h4>
+                                            <p className="text-xs sm:text-sm text-[var(--mk-ink)] font-medium leading-relaxed line-clamp-2 opacity-80">
+                                                {r.excerpt}
+                                            </p>
+                                        </div>
+                                    </Link>
+                                )
+                            })}
                         </div>
                     </div>
                 </section>
