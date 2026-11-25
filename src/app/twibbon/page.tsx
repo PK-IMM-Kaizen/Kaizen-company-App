@@ -16,10 +16,13 @@ export default function TwibbonGenerator() {
     const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
     const [isRecording, setIsRecording] = useState<boolean>(false)
 
+    const CANVAS_WIDTH = 1080
+    const CANVAS_HEIGHT = 1350
+
     useEffect(() => {
         offscreenRef.current = document.createElement('canvas')
-        offscreenRef.current.width = 1080
-        offscreenRef.current.height = 1080
+        offscreenRef.current.width = CANVAS_WIDTH
+        offscreenRef.current.height = CANVAS_HEIGHT
     }, [])
 
     useEffect(() => {
@@ -40,8 +43,8 @@ export default function TwibbonGenerator() {
         if (!ctx || !offCtx) return
 
         if (video.readyState >= 2) {
-            canvas.width = 1080
-            canvas.height = 1080
+            canvas.width = CANVAS_WIDTH
+            canvas.height = CANVAS_HEIGHT
 
             ctx.clearRect(0, 0, canvas.width, canvas.height)
             if (userImg) {
@@ -54,8 +57,8 @@ export default function TwibbonGenerator() {
             }
 
             try {
-                offCtx.drawImage(video, 0, 0, 1080, 1080)
-                const frameData = offCtx.getImageData(0, 0, 1080, 1080)
+                offCtx.drawImage(video, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
+                const frameData = offCtx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
                 const data = frameData.data
 
                 for (let i = 0; i < data.length; i += 4) {
@@ -94,11 +97,11 @@ export default function TwibbonGenerator() {
             img.src = event.target?.result as string
             img.onload = () => {
                 setUserImg(img)
-                const initialScale = Math.max(1080 / img.width, 1080 / img.height)
+                const initialScale = Math.max(CANVAS_WIDTH / img.width, CANVAS_HEIGHT / img.height)
                 setScale(initialScale)
                 setPosition({
-                    x: (1080 - img.width * initialScale) / 2,
-                    y: (1080 - img.height * initialScale) / 2
+                    x: (CANVAS_WIDTH - img.width * initialScale) / 2,
+                    y: (CANVAS_HEIGHT - img.height * initialScale) / 2
                 })
             }
         }
@@ -231,7 +234,7 @@ export default function TwibbonGenerator() {
                             )}
                         </div>
 
-                        <div className={`relative w-full aspect-[4/5] sm:aspect-square bg-[var(--mk-light)] overflow-hidden border-2 border-[var(--mk-ink)] rounded-2xl shadow-inner transition-all ${isRecording ? 'pointer-events-none opacity-90' : 'cursor-move'}`}>
+                        <div className={`relative w-full aspect-[4/5] bg-[var(--mk-light)] overflow-hidden border-2 border-[var(--mk-ink)] rounded-2xl shadow-inner transition-all ${isRecording ? 'pointer-events-none opacity-90' : 'cursor-move'}`}>
                             <canvas
                                 ref={canvasRef}
                                 onMouseDown={onPointerDown}
