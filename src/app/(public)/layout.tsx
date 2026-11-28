@@ -1,25 +1,19 @@
-'use client'
+import type { Metadata } from 'next'
+import PublicShell from './PublicShell'
+import { SITE_DEFAULT_TITLE, SITE_DESCRIPTION, buildMetadata } from '../../lib/seo'
 
-import { usePathname } from 'next/navigation'
-import Navbar from '../../components/common/Navbar'
-import Footer from '../../components/common/Footer'
+export const metadata: Metadata = {
+    ...buildMetadata({
+        title: SITE_DEFAULT_TITLE,
+        description: SITE_DESCRIPTION,
+        path: '/',
+        keywords: ['Beranda PK IMM Kaizen', 'Kaderisasi IMM UMSURA', 'Organisasi Mahasiswa Teknik'],
+    }),
+    title: {
+        absolute: SITE_DEFAULT_TITLE,
+    },
+}
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
-    const pathname = usePathname()
-
-    const hideNavFooter = pathname.startsWith('/daftar-dad') || pathname.startsWith('/aspirasi')
-
-    if (hideNavFooter) {
-        return <>{children}</>
-    }
-
-    return (
-        <div className="min-h-screen flex flex-col bg-[var(--background)]">
-            <Navbar />
-            <main className="flex-1 w-full flex flex-col">
-                {children}
-            </main>
-            <Footer />
-        </div>
-    )
+    return <PublicShell>{children}</PublicShell>
 }

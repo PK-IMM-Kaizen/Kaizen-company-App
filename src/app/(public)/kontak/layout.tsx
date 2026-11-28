@@ -1,0 +1,14 @@
+import type { Metadata } from 'next'
+import { buildMetadata } from '../../../lib/seo'
+
+export const metadata: Metadata = buildMetadata({
+    title: 'Hubungi Kami',
+    description:
+        'Informasi kontak, alamat sekretariat, email, dan kanal komunikasi resmi PK IMM Kaizen Fakultas Teknik Universitas Muhammadiyah Surabaya.',
+    path: '/kontak',
+    keywords: ['Kontak IMM Kaizen', 'Sekretariat IMM UMSURA', 'Hubungi PK IMM Kaizen'],
+})
+
+export default function KontakLayout({ children }: { children: React.ReactNode }) {
+    return children
+}

@@ -1,47 +1,75 @@
+import { cache } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import type { Metadata } from 'next'
 import { createClient } from '@supabase/supabase-js'
 import { ArrowLeft, Calendar, Newspaper, ExternalLink, ChevronRight, User, Image as ImageIcon, Link as LinkIcon } from 'lucide-react'
+import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from '../../../../lib/seo'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 const supabase = createClient(supabaseUrl, supabaseKey)
 
+const getNewsBySlug = cache(async (slug: string) => {
+    const { data, error } = await supabase
+        .from('news')
+        .select('*')
+        .eq('slug', slug)
+        .single()
+
+    return { data, error }
+})
+
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
     const resolvedParams = await params
     const paramSlug = resolvedParams.id
 
-    const { data: rawItem } = await supabase
-        .from('news')
-        .select('title, content, cover, category, publish_date, author')
-        .eq('slug', paramSlug)
-        .single()
+    const { data: rawItem } = await getNewsBySlug(paramSlug)
 
     if (!rawItem) {
         return {
             title: 'Berita Tidak Ditemukan',
+            robots: {
+                index: false,
+                follow: false,
+            },
         }
     }
 
     const excerpt = rawItem.content
-        ? rawItem.content.substring(0, 150).replace(/\n/g, ' ') + '...'
-        : 'Berita terbaru dari IMM Kaizen'
+        ? rawItem.content.substring(0, 155).replace(/\s+/g, ' ').trim() + '...'
+        : 'Berita terbaru dari PK IMM Kaizen Fakultas Teknik UMSURA.'
+    const ogImage = rawItem.cover || DEFAULT_OG_IMAGE
+    const canonicalPath = `/berita/${paramSlug}`
 
     return {
-        title: `${rawItem.title} | IMM Kaizen`,
+        title: rawItem.title,
         description: excerpt,
-        keywords: [rawItem.category || 'Berita', 'Berita IMM', 'IMM Kaizen', 'Muhammadiyah', rawItem.author || 'Redaksi'],
+        keywords: [rawItem.category || 'Berita', 'Berita IMM', 'IMM Kaizen', 'UMSURA', rawItem.author || 'Tim Redaksi'],
         alternates: {
-            canonical: `/berita/${paramSlug}`,
+            canonical: canonicalPath,
         },
         openGraph: {
             title: rawItem.title,
             description: excerpt,
-            images: rawItem.cover ? [rawItem.cover] : ['/img/og-image.jpg'],
+            url: canonicalPath,
+            siteName: SITE_NAME,
+            locale: 'id_ID',
+            images: [
+                {
+                    url: ogImage,
+                    alt: rawItem.title,
+                },
+            ],
             type: 'article',
-            publishedTime: rawItem.publish_date,
+            publishedTime: rawItem.publish_date || rawItem.created_at,
             authors: [rawItem.author || 'Tim Redaksi'],
+        },
+        twitter: {
+            card: 'summary_large_image',
+            title: rawItem.title,
+            description: excerpt,
+            images: [ogImage],
         },
     }
 }
@@ -50,11 +78,7 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
     const resolvedParams = await params
     const paramSlug = resolvedParams.id
 
-    const { data: rawItem, error } = await supabase
-        .from('news')
-        .select('*')
-        .eq('slug', paramSlug)
-        .single()
+    const { data: rawItem, error } = await getNewsBySlug(paramSlug)
 
     const { data: rawRelated } = await supabase
         .from('news')
@@ -108,16 +132,64 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
         pwmuUrl: r.pwmu_url || ''
     }))
 
+    const articleUrl = `${SITE_URL}/berita/${paramSlug}`
+    const articleDescription = item.content
+        ? item.content.substring(0, 155).replace(/\s+/g, ' ').trim() + '...'
+        : 'Berita terbaru dari PK IMM Kaizen Fakultas Teknik UMSURA.'
+
     const jsonLd = {
         '@context': 'https://schema.org',
-        '@type': 'NewsArticle',
-        headline: item.title,
-        image: item.cover ? [item.cover] : [],
-        datePublished: item.publishDate,
-        author: [{
-            '@type': 'Person',
-            name: item.author
-        }]
+        '@graph': [
+            {
+                '@type': 'NewsArticle',
+                headline: item.title,
+                description: articleDescription,
+                image: item.cover ? [item.cover] : [`${SITE_URL}${DEFAULT_OG_IMAGE}`],
+                datePublished: item.publishDate,
+                dateModified: item.publishDate,
+                mainEntityOfPage: {
+                    '@type': 'WebPage',
+                    '@id': articleUrl,
+                },
+                author: [
+                    {
+                        '@type': 'Person',
+                        name: item.author,
+                    },
+                ],
+                publisher: {
+                    '@type': 'Organization',
+                    name: SITE_NAME,
+                    logo: {
+                        '@type': 'ImageObject',
+                        url: `${SITE_URL}/img/logo/logo.png`,
+                    },
+                },
+            },
+            {
+                '@type': 'BreadcrumbList',
+                itemListElement: [
+                    {
+                        '@type': 'ListItem',
+                        position: 1,
+                        name: 'Beranda',
+                        item: SITE_URL,
+                    },
+                    {
+                        '@type': 'ListItem',
+                        position: 2,
+                        name: 'Berita',
+                        item: `${SITE_URL}/berita`,
+                    },
+                    {
+                        '@type': 'ListItem',
+                        position: 3,
+                        name: item.title,
+                        item: articleUrl,
+                    },
+                ],
+            },
+        ],
     }
 
     return (

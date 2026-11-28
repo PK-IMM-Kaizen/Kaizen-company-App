@@ -1,13 +1,17 @@
 import type { Metadata } from 'next'
+import { buildMetadata } from '../../lib/seo'
 
-export const metadata: Metadata = {
-    title: 'Kaizen Company — IMM Kaizen UMSURA',
-    description: 'Badan Usaha Milik Komisariat PK IMM Kaizen Universitas Muhammadiyah Surabaya.',
-}
+export const metadata: Metadata = buildMetadata({
+    title: 'Kaizen Company',
+    description:
+        'Badan Usaha Milik Komisariat (BUMK) PK IMM Kaizen Fakultas Teknik Universitas Muhammadiyah Surabaya. Temukan produk resmi, merchandise, dan layanan kewirausahaan kader.',
+    path: '/kaizen-company',
+    keywords: ['Kaizen Company', 'Ekowir IMM Kaizen', 'Merchandise IMM', 'Kewirausahaan Mahasiswa'],
+})
 
 export default function KaizenCompanyLayout({
-                                                children,
-                                            }: {
+    children,
+}: {
     children: React.ReactNode
 }) {
     return (

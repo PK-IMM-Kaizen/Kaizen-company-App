@@ -2,6 +2,15 @@ import type { Metadata } from 'next'
 import { Poppins, Montserrat, Inter, Plus_Jakarta_Sans } from 'next/font/google'
 import './globals.css'
 import './feed.css'
+import {
+    SITE_URL,
+    SITE_NAME,
+    SITE_TEMPLATE,
+    SITE_DEFAULT_TITLE,
+    SITE_DESCRIPTION,
+    DEFAULT_KEYWORDS,
+    DEFAULT_OG_IMAGE,
+} from '../lib/seo'
 
 const poppins = Poppins({
     subsets: ['latin'],
@@ -32,31 +41,53 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 })
 
 export const metadata: Metadata = {
-    metadataBase: new URL('https://www.imm-kaizen.org'),
+    metadataBase: new URL(SITE_URL),
     title: {
-        template: '%s | IMM Komisariat Kaizen',
-        default: 'Website Resmi PK IMM Kaizen - Fakultas Teknik UMSURA',
+        template: SITE_TEMPLATE,
+        default: SITE_DEFAULT_TITLE,
     },
-    description: 'Pusat Informasi dan Media PK IMM Kaizen. Website resmi Ikatan Mahasiswa Muhammadiyah (IMM) Komisariat Kaizen Fakultas Teknik Universitas Muhammadiyah Surabaya.',
+    description: SITE_DESCRIPTION,
+    keywords: DEFAULT_KEYWORDS,
+    authors: [{ name: SITE_NAME, url: SITE_URL }],
+    creator: SITE_NAME,
+    publisher: SITE_NAME,
+    formatDetection: {
+        email: false,
+        address: false,
+        telephone: false,
+    },
+    alternates: {
+        canonical: '/',
+    },
     verification: {
         google: 'dBYMVkOGaSpCQ4wfo-bOkVOFVNJNAAYXq2HPpECeSis',
     },
-    keywords: ['IMM', 'Muhammadiyah', 'Mahasiswa Teknik', 'UMSURA', 'IMM Kaizen', 'Organisasi Mahasiswa', 'PK IMM Kaizen'],
+    robots: {
+        index: true,
+        follow: true,
+        googleBot: {
+            index: true,
+            follow: true,
+            'max-video-preview': -1,
+            'max-image-preview': 'large',
+            'max-snippet': -1,
+        },
+    },
     icons: {
         icon: '/img/logo/logo.png',
         apple: '/img/logo/logo.png',
     },
     openGraph: {
-        title: 'Website Resmi PK IMM Kaizen',
-        description: 'Pusat Informasi dan Media PK IMM Kaizen Fakultas Teknik UMSURA.',
-        url: 'https://www.imm-kaizen.org',
-        siteName: 'IMM Kaizen',
+        title: SITE_DEFAULT_TITLE,
+        description: SITE_DESCRIPTION,
+        url: SITE_URL,
+        siteName: SITE_NAME,
         images: [
             {
-                url: '/img/logo/logo.png',
+                url: DEFAULT_OG_IMAGE,
                 width: 1200,
                 height: 630,
-                alt: 'Logo PK IMM Kaizen',
+                alt: 'Logo dan Identitas PK IMM Kaizen',
             },
         ],
         locale: 'id_ID',
@@ -64,34 +95,70 @@ export const metadata: Metadata = {
     },
     twitter: {
         card: 'summary_large_image',
-        title: 'Website Resmi PK IMM Kaizen',
-        description: 'Pusat Informasi dan Media PK IMM Kaizen Fakultas Teknik UMSURA.',
-        images: ['/img/logo/logo.png'],
+        title: SITE_DEFAULT_TITLE,
+        description: SITE_DESCRIPTION,
+        images: [DEFAULT_OG_IMAGE],
     },
 }
 
+const structuredData = {
+    '@context': 'https://schema.org',
+    '@graph': [
+        {
+            '@type': 'WebSite',
+            '@id': `${SITE_URL}/#website`,
+            name: SITE_NAME,
+            alternateName: ['IMM Kaizen', 'IMM Komisariat Kaizen', 'PK IMM Kaizen UMSURA'],
+            url: `${SITE_URL}/`,
+            inLanguage: 'id-ID',
+            publisher: {
+                '@id': `${SITE_URL}/#organization`,
+            },
+        },
+        {
+            '@type': 'Organization',
+            '@id': `${SITE_URL}/#organization`,
+            name: 'Pimpinan Komisariat IMM Kaizen UMSURA',
+            alternateName: ['PK IMM Kaizen', 'IMM Kaizen'],
+            url: SITE_URL,
+            logo: {
+                '@type': 'ImageObject',
+                url: `${SITE_URL}/img/logo/logo.png`,
+            },
+            email: 'pkimmkaizen.0@gmail.com',
+            telephone: '+6289601261250',
+            address: {
+                '@type': 'PostalAddress',
+                streetAddress: 'Universitas Muhammadiyah Surabaya, Jl. Raya Sutorejo No. 59, Dukuh Sutorejo, Kec. Mulyorejo',
+                addressLocality: 'Surabaya',
+                addressRegion: 'Jawa Timur',
+                postalCode: '60113',
+                addressCountry: 'ID',
+            },
+        },
+    ],
+}
+
 export default function RootLayout({
-                                       children,
-                                   }: {
+    children,
+}: {
     children: React.ReactNode
 }) {
     return (
-    <html lang="id" data-scroll-behavior="smooth" className={`${poppins.variable} ${montserrat.variable} ${inter.variable} ${plusJakartaSans.variable}`}>
-    <body>
-    <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-                "@context": "https://schema.org",
-                "@type": "WebSite",
-                "name": "IMM Kaizen",
-                "alternateName": ["PK IMM Kaizen", "IMM Komisariat Kaizen"],
-                "url": "https://www.imm-kaizen.org/"
-            }),
-        }}
-    />
-    {children}
-    </body>
-    </html>
-)
+        <html
+            lang="id"
+            data-scroll-behavior="smooth"
+            className={`${poppins.variable} ${montserrat.variable} ${inter.variable} ${plusJakartaSans.variable}`}
+        >
+            <body>
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{
+                        __html: JSON.stringify(structuredData),
+                    }}
+                />
+                {children}
+            </body>
+        </html>
+    )
 }

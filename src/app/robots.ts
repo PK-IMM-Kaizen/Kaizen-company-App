@@ -1,14 +1,14 @@
-import { MetadataRoute } from 'next'
+import type { MetadataRoute } from 'next'
+import { SITE_URL } from '../lib/seo'
 
 export default function robots(): MetadataRoute.Robots {
-    const baseUrl = 'https://www.imm-kaizen.org'
-
     return {
         rules: {
             userAgent: '*',
             allow: '/',
-            disallow: ['/dashboard/', '/api/'],
+            disallow: ['/dashboard/', '/api/', '/login'],
         },
-        sitemap: `${baseUrl}/sitemap.xml`,
+        sitemap: `${SITE_URL}/sitemap.xml`,
+        host: SITE_URL,
     }
 }
