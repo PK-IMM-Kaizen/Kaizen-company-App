@@ -22,14 +22,12 @@ import {
     ExternalLink,
     QrCode,
     Image as ImageIcon,
-    Users,
-    Loader2
+    Users
 } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
 import Swal from 'sweetalert2'
 import IdCardResult from '../../../(public)/daftar-dad/IdCardResult'
-import { generateIdCard, type IdCardInput } from '../../../(public)/daftar-dad/idCard'
-import { slugify } from '../../../(public)/daftar-dad/Format'
+import type { IdCardInput } from '../../../(public)/daftar-dad/idCard'
 import QrCodeModal from '../../../../components/modules/QrCodeModal'
 
 export interface DadRegistrant {
@@ -74,8 +72,6 @@ export default function AdminDaftarDadPage() {
 
     const [selectedItem, setSelectedItem] = useState<DadRegistrant | null>(null)
     const [idCardItem, setIdCardItem] = useState<DadRegistrant | null>(null)
-    const [isDownloadingAll, setIsDownloadingAll] = useState<boolean>(false)
-    const [downloadProgress, setDownloadProgress] = useState<{ current: number; total: number }>({ current: 0, total: 0 })
     const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null)
     const [isQrModalOpen, setIsQrModalOpen] = useState<boolean>(false)
 
@@ -345,169 +341,6 @@ export default function AdminDaftarDadPage() {
         fotoUrl: item.fotoUrl
     })
 
-    const createZipBlob = (files: { name: string; data: Uint8Array }[]): Blob => {
-        const crcTable = new Uint32Array(256)
-        for (let i = 0; i < 256; i++) {
-            let c = i
-            for (let k = 0; k < 8; k++) {
-                c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
-            }
-            crcTable[i] = c >>> 0
-        }
-
-        const crc32 = (bytes: Uint8Array): number => {
-            let crc = 0xffffffff
-            for (let i = 0; i < bytes.length; i++) {
-                crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8)
-            }
-            return (crc ^ 0xffffffff) >>> 0
-        }
-
-        const encoder = new TextEncoder()
-        const localParts: Uint8Array[] = []
-        const centralParts: Uint8Array[] = []
-        let offset = 0
-
-        for (const file of files) {
-            const nameBytes = encoder.encode(file.name)
-            const crc = crc32(file.data)
-            const size = file.data.length
-
-            const localHeader = new Uint8Array(30 + nameBytes.length)
-            const lv = new DataView(localHeader.buffer)
-            lv.setUint32(0, 0x04034b50, true)
-            lv.setUint16(4, 20, true)
-            lv.setUint16(6, 0x0800, true)
-            lv.setUint16(8, 0, true)
-            lv.setUint16(10, 0, true)
-            lv.setUint16(12, 0, true)
-            lv.setUint32(14, crc, true)
-            lv.setUint32(18, size, true)
-            lv.setUint32(22, size, true)
-            lv.setUint16(26, nameBytes.length, true)
-            lv.setUint16(28, 0, true)
-            localHeader.set(nameBytes, 30)
-
-            localParts.push(localHeader, file.data)
-
-            const centralHeader = new Uint8Array(46 + nameBytes.length)
-            const cv = new DataView(centralHeader.buffer)
-            cv.setUint32(0, 0x02014b50, true)
-            cv.setUint16(4, 20, true)
-            cv.setUint16(6, 20, true)
-            cv.setUint16(8, 0x0800, true)
-            cv.setUint16(10, 0, true)
-            cv.setUint16(12, 0, true)
-            cv.setUint16(14, 0, true)
-            cv.setUint32(16, crc, true)
-            cv.setUint32(20, size, true)
-            cv.setUint32(24, size, true)
-            cv.setUint16(28, nameBytes.length, true)
-            cv.setUint16(30, 0, true)
-            cv.setUint16(32, 0, true)
-            cv.setUint16(34, 0, true)
-            cv.setUint16(36, 0, true)
-            cv.setUint32(38, 0, true)
-            cv.setUint32(42, offset, true)
-            centralHeader.set(nameBytes, 46)
-
-            centralParts.push(centralHeader)
-            offset += localHeader.length + size
-        }
-
-        const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0)
-        const eocd = new Uint8Array(22)
-        const ev = new DataView(eocd.buffer)
-        ev.setUint32(0, 0x06054b50, true)
-        ev.setUint16(4, 0, true)
-        ev.setUint16(6, 0, true)
-        ev.setUint16(8, files.length, true)
-        ev.setUint16(10, files.length, true)
-        ev.setUint32(12, centralSize, true)
-        ev.setUint32(16, offset, true)
-        ev.setUint16(20, 0, true)
-
-        const totalBytes = offset + centralSize + eocd.length
-        const zipBuffer = new ArrayBuffer(totalBytes)
-        const zipBytes = new Uint8Array(zipBuffer)
-        let cursor = 0
-        for (const part of localParts) {
-            zipBytes.set(part, cursor)
-            cursor += part.length
-        }
-        for (const part of centralParts) {
-            zipBytes.set(part, cursor)
-            cursor += part.length
-        }
-        zipBytes.set(eocd, cursor)
-
-        return new Blob([zipBuffer], { type: 'application/zip' })
-    }
-
-    const handleDownloadAllIdCards = async () => {
-        const targets = filteredList.filter(item => Boolean(item.fotoUrl))
-        if (targets.length === 0) {
-            Toast.fire({ icon: 'error', title: 'Tidak ada peserta dengan foto yang siap diunduh' })
-            return
-        }
-
-        setIsDownloadingAll(true)
-        setDownloadProgress({ current: 0, total: targets.length })
-
-        try {
-            const folderName = `ID-Card-DAD-${new Date().toISOString().slice(0, 10)}`
-            const zipFiles: { name: string; data: Uint8Array }[] = []
-            const nameCounts = new Map<string, number>()
-            let failedCount = 0
-
-            for (let i = 0; i < targets.length; i++) {
-                const item = targets[i]
-                try {
-                    const blob = await generateIdCard(getIdCardData(item))
-                    const buffer = new Uint8Array(await blob.arrayBuffer())
-                    const baseSlug = slugify(item.namaLengkap)
-                    const count = (nameCounts.get(baseSlug) || 0) + 1
-                    nameCounts.set(baseSlug, count)
-                    const fileName = count === 1 ? `kartu-dad-${baseSlug}.png` : `kartu-dad-${baseSlug}-${count}.png`
-
-                    zipFiles.push({
-                        name: `${folderName}/${fileName}`,
-                        data: buffer
-                    })
-                } catch {
-                    failedCount++
-                }
-                setDownloadProgress({ current: i + 1, total: targets.length })
-            }
-
-            if (zipFiles.length === 0) {
-                Toast.fire({ icon: 'error', title: 'Gagal membuat ID Card peserta' })
-                return
-            }
-
-            const zipBlob = createZipBlob(zipFiles)
-            const url = window.URL.createObjectURL(zipBlob)
-            const a = document.createElement('a')
-            a.href = url
-            a.download = `${folderName}.zip`
-            document.body.appendChild(a)
-            a.click()
-            document.body.removeChild(a)
-            window.URL.revokeObjectURL(url)
-
-            if (failedCount > 0) {
-                Toast.fire({ icon: 'warning', title: `${zipFiles.length} ID Card diunduh, ${failedCount} gagal diproses` })
-            } else {
-                Toast.fire({ icon: 'success', title: `${zipFiles.length} ID Card berhasil diunduh` })
-            }
-        } catch (error: any) {
-            Toast.fire({ icon: 'error', title: `Gagal mengunduh semua ID Card: ${error.message || 'Terjadi kesalahan'}` })
-        } finally {
-            setIsDownloadingAll(false)
-            setDownloadProgress({ current: 0, total: 0 })
-        }
-    }
-
     return (
         <div className="space-y-6 font-sans animate-in fade-in duration-300">
             <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 bg-[var(--card)] p-5 sm:p-6 rounded-2xl border-2 border-[var(--border-strong)] shadow-[4px_4px_0_var(--surface-2)] relative overflow-hidden">
@@ -554,23 +387,6 @@ export default function AdminDaftarDadPage() {
                         className="flex-1 sm:flex-none h-[46px] px-4 bg-[var(--surface)] border-2 border-[var(--border-strong)] text-[var(--text-primary)] hover:text-[var(--primary)] hover:border-[var(--primary)] text-[10px] sm:text-xs font-black uppercase tracking-widest rounded-xl transition-all flex items-center justify-center gap-2 shadow-[3px_3px_0_rgba(200,16,46,0.1)] hover:shadow-[3px_3px_0_rgba(200,16,46,0.2)] font-display cursor-pointer hover:-translate-y-0.5"
                     >
                         <Download className="w-4 h-4 stroke-[2.5px]" /> Ekspor CSV
-                    </button>
-
-                    <button
-                        onClick={handleDownloadAllIdCards}
-                        disabled={isDownloadingAll || filteredList.length === 0}
-                        className="flex-1 sm:flex-none h-[46px] px-4 bg-[var(--surface)] border-2 border-[var(--border-strong)] text-[var(--text-primary)] hover:text-[var(--primary)] hover:border-[var(--primary)] text-[10px] sm:text-xs font-black uppercase tracking-widest rounded-xl transition-all flex items-center justify-center gap-2 shadow-[3px_3px_0_rgba(200,16,46,0.1)] hover:shadow-[3px_3px_0_rgba(200,16,46,0.2)] font-display cursor-pointer hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
-                    >
-                        {isDownloadingAll ? (
-                            <>
-                                <Loader2 className="w-4 h-4 stroke-[2.5px] animate-spin" />
-                                <span>{downloadProgress.current}/{downloadProgress.total}</span>
-                            </>
-                        ) : (
-                            <>
-                                <IdCard className="w-4 h-4 stroke-[2.5px]" /> Unduh Semua ID Card
-                            </>
-                        )}
                     </button>
 
                     <button
