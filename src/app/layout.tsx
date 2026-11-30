@@ -99,6 +99,9 @@ export const metadata: Metadata = {
         description: SITE_DESCRIPTION,
         images: [DEFAULT_OG_IMAGE],
     },
+    other: {
+        thumbnail: 'https://pwmu.co/wp-content/uploads/2026/09/konsep-otomatis-V9a3.jpeg',
+    },
 }
 
 const structuredData = {
@@ -111,6 +114,7 @@ const structuredData = {
             alternateName: ['IMM Kaizen', 'IMM Komisariat Kaizen', 'PK IMM Kaizen UMSURA'],
             url: `${SITE_URL}/`,
             inLanguage: 'id-ID',
+            image: 'https://pwmu.co/wp-content/uploads/2026/09/konsep-otomatis-V9a3.jpeg',
             publisher: {
                 '@id': `${SITE_URL}/#organization`,
             },
@@ -140,8 +144,8 @@ const structuredData = {
 }
 
 export default function RootLayout({
-    children,
-}: {
+                                       children,
+                                   }: {
     children: React.ReactNode
 }) {
     return (
@@ -150,15 +154,15 @@ export default function RootLayout({
             data-scroll-behavior="smooth"
             className={`${poppins.variable} ${montserrat.variable} ${inter.variable} ${plusJakartaSans.variable}`}
         >
-            <body>
-                <script
-                    type="application/ld+json"
-                    dangerouslySetInnerHTML={{
-                        __html: JSON.stringify(structuredData),
-                    }}
-                />
-                {children}
-            </body>
+        <body>
+        <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+                __html: JSON.stringify(structuredData),
+            }}
+        />
+        {children}
+        </body>
         </html>
     )
 }

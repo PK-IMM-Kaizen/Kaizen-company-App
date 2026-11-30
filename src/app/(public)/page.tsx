@@ -204,7 +204,7 @@ export default function HomePage() {
                             <img
                                 src="https://pwmu.co/wp-content/uploads/2026/09/konsep-otomatis-V9a3.jpeg"
                                 alt="Profil IMM Kaizen"
-                                className="h-full w-full object-cover transition-all duration-700 grayscale-0 opacity-100 md:grayscale md:opacity-85 group-hover:scale-105 group-hover:grayscale-0 group-hover:opacity-100"
+                                className="aspect-square h-full w-full object-cover transition-all duration-700 grayscale-0 opacity-100 md:grayscale md:opacity-85 group-hover:scale-105 group-hover:grayscale-0 group-hover:opacity-100"
                             />
                         </div>
 
