@@ -10,14 +10,65 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 const supabase = createClient(supabaseUrl, supabaseKey)
 
+export const revalidate = 300
+
+function normalizeImageUrl(rawUrl?: string | null): string | null {
+    if (!rawUrl || typeof rawUrl !== 'string') return null
+    const trimmed = rawUrl.trim()
+    if (!trimmed || trimmed.startsWith('data:')) return null
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+        return encodeURI(trimmed)
+    }
+    if (trimmed.startsWith('/')) {
+        return encodeURI(`${SITE_URL}${trimmed}`)
+    }
+    return null
+}
+
+function resolveNewsOgImage(cover?: string | null, gallery?: unknown): string {
+    const coverUrl = normalizeImageUrl(cover)
+    if (coverUrl) return coverUrl
+
+    if (Array.isArray(gallery)) {
+        for (const entry of gallery) {
+            const galleryUrl = normalizeImageUrl(typeof entry === 'string' ? entry : null)
+            if (galleryUrl) return galleryUrl
+        }
+    }
+
+    return `${SITE_URL}${DEFAULT_OG_IMAGE}`
+}
+
+function buildExcerpt(excerpt?: string | null, content?: string | null): string {
+    const raw = (excerpt && excerpt.trim()) || content || ''
+    const cleaned = raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+    if (!cleaned) return 'Berita terbaru dari PK IMM Kaizen Fakultas Teknik UMSURA.'
+    if (cleaned.length <= 155) return cleaned
+    return cleaned.slice(0, 152).replace(/\s+\S*$/, '') + '...'
+}
+
+function toIsoDate(rawDate?: string | null): string | undefined {
+    if (!rawDate) return undefined
+    const parsed = new Date(rawDate)
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString()
+}
+
 const getNewsBySlug = cache(async (slug: string) => {
-    const { data, error } = await supabase
+    const bySlug = await supabase
         .from('news')
         .select('*')
         .eq('slug', slug)
-        .single()
+        .maybeSingle()
 
-    return { data, error }
+    if (bySlug.data || !/^\d+$/.test(slug)) {
+        return bySlug
+    }
+
+    return supabase
+        .from('news')
+        .select('*')
+        .eq('id', Number(slug))
+        .maybeSingle()
 })
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -36,40 +87,63 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
         }
     }
 
-    const excerpt = rawItem.content
-        ? rawItem.content.substring(0, 155).replace(/\s+/g, ' ').trim() + '...'
-        : 'Berita terbaru dari PK IMM Kaizen Fakultas Teknik UMSURA.'
-    const ogImage = rawItem.cover || DEFAULT_OG_IMAGE
-    const canonicalPath = `/berita/${paramSlug}`
+    const excerpt = buildExcerpt(rawItem.excerpt, rawItem.content)
+    const ogImage = resolveNewsOgImage(rawItem.cover, rawItem.gallery)
+    const canonicalSlug = rawItem.slug || paramSlug
+    const canonicalPath = `/berita/${canonicalSlug}`
+    const publishedIso = toIsoDate(rawItem.publish_date || rawItem.created_at)
+    const isPublished = !rawItem.status || rawItem.status === 'published'
 
     return {
         title: rawItem.title,
         description: excerpt,
-        keywords: [rawItem.category || 'Berita', 'Berita IMM', 'IMM Kaizen', 'UMSURA', rawItem.author || 'Tim Redaksi'],
+        keywords: [
+            rawItem.category || 'Berita',
+            'Berita IMM',
+            'IMM Kaizen',
+            'UMSURA',
+            rawItem.author || 'Tim Redaksi',
+        ],
         alternates: {
             canonical: canonicalPath,
         },
+        robots: isPublished
+            ? undefined
+            : {
+                  index: false,
+                  follow: false,
+              },
         openGraph: {
             title: rawItem.title,
             description: excerpt,
-            url: canonicalPath,
+            url: `${SITE_URL}${canonicalPath}`,
             siteName: SITE_NAME,
             locale: 'id_ID',
             images: [
                 {
                     url: ogImage,
+                    ...(ogImage.startsWith('https://') ? { secureUrl: ogImage } : {}),
+                    width: 1200,
+                    height: 630,
                     alt: rawItem.title,
                 },
             ],
             type: 'article',
-            publishedTime: rawItem.publish_date || rawItem.created_at,
+            publishedTime: publishedIso,
+            modifiedTime: publishedIso,
+            section: rawItem.category || 'Organisasi',
             authors: [rawItem.author || 'Tim Redaksi'],
         },
         twitter: {
             card: 'summary_large_image',
             title: rawItem.title,
             description: excerpt,
-            images: [ogImage],
+            images: [
+                {
+                    url: ogImage,
+                    alt: rawItem.title,
+                },
+            ],
         },
     }
 }
@@ -132,10 +206,10 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
         pwmuUrl: r.pwmu_url || ''
     }))
 
-    const articleUrl = `${SITE_URL}/berita/${paramSlug}`
-    const articleDescription = item.content
-        ? item.content.substring(0, 155).replace(/\s+/g, ' ').trim() + '...'
-        : 'Berita terbaru dari PK IMM Kaizen Fakultas Teknik UMSURA.'
+    const articleUrl = `${SITE_URL}/berita/${rawItem.slug || paramSlug}`
+    const articleDescription = buildExcerpt(rawItem.excerpt, item.content)
+    const articleOgImage = resolveNewsOgImage(item.cover, item.gallery)
+    const articleIsoDate = toIsoDate(item.publishDate) || item.publishDate
 
     const jsonLd = {
         '@context': 'https://schema.org',
@@ -144,9 +218,11 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
                 '@type': 'NewsArticle',
                 headline: item.title,
                 description: articleDescription,
-                image: item.cover ? [item.cover] : [`${SITE_URL}${DEFAULT_OG_IMAGE}`],
-                datePublished: item.publishDate,
-                dateModified: item.publishDate,
+                articleSection: item.category,
+                inLanguage: 'id-ID',
+                image: [articleOgImage],
+                datePublished: articleIsoDate,
+                dateModified: articleIsoDate,
                 mainEntityOfPage: {
                     '@type': 'WebPage',
                     '@id': articleUrl,
