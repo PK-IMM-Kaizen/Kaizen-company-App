@@ -290,7 +290,7 @@ export default function KaizenCompanyPage() {
                                 <Sparkles className="w-4 h-4 text-[var(--mk-maroon)]" /> 100% Gratis Konsultasi Proyek
                             </div>
                             <p className="mt-4 text-[#4a2b2c] font-medium max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
-                                Solusi digital dan rekayasa teknologi profesional dari talenta programmer, mobile developer, dan hardware engineer dari Fakultas Teknik UMSurabaya.
+                                Solusi digital dan rekayasa teknologi profesional dari talenta programmer, mobile developer, dan hardware engineer dari Fakultas Teknik UMSURA.
                             </p>
                         </div>
 
@@ -449,7 +449,7 @@ export default function KaizenCompanyPage() {
                         <div>
                             <p className="font-bold text-sm text-[var(--mk-yellow)] tracking-wider">KAIZEN COMPANY</p>
                             <p className="text-white/80 text-xs mt-1 font-medium">
-                                Badan Usaha Milik PK IMM Kaizen UMSurabaya
+                                Badan Usaha Milik PK IMM Kaizen UMSURA
                             </p>
                         </div>
                     </div>

@@ -105,7 +105,7 @@ export default function ProfilePage({ onNavigate }: ProfileProps) {
                             <dl className="w-full space-y-3">
                                 {[
                                     { label: 'Nama Resmi', value: 'PK IMM Kaizen' },
-                                    { label: 'Basis', value: 'FT UMSURABAYA' },
+                                    { label: 'Basis', value: 'FT UMSURA' },
                                     { label: 'Berdiri', value: '2017' },
                                     { label: 'Kader', value: '120+ Aktif' },
                                     { label: 'Fokus', value: 'Teknik & Humanitas' },

@@ -53,7 +53,7 @@ export const newsData: NewsItem[] = [
     {
         id: 2,
         title: 'Mastakom PK IMM Kaizen Umsura Kenalkan Perkaderan melalui Simulasi Aksi',
-        excerpt: 'Pimpinan Komisariat (PK) Ikatan Mahasiswa Muhammadiyah (IMM) Kaizen Fakultas Teknik Universitas Muhammadiyah Surabaya (UMSurabaya) menggelar Masa Ta’aruf Komisariat (Mastakom) 2026 di Gedung At-Ta’awun Umsura Lantai 21, Rabu (16/9/2026)',
+        excerpt: 'Pimpinan Komisariat (PK) Ikatan Mahasiswa Muhammadiyah (IMM) Kaizen Fakultas Teknik Universitas Muhammadiyah Surabaya (UMSURA) menggelar Masa Ta’aruf Komisariat (Mastakom) 2026 di Gedung At-Ta’awun Umsura Lantai 21, Rabu (16/9/2026)',
         content: 'Kegiatan tersebut menjadi pengenalan awal bagi peserta terhadap IMM, Muhammadiyah, dan PK IMM Kaizen. Mastakom mengusung tema “Manifestasi Nilai Trilogi IMM: Mengukir Kader Autentik, Melahirkan The Next Champion yang Berintegritas.”...',
         date: '16 September 2026',
         publishDate: '18 September 2026',
