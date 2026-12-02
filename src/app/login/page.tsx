@@ -2,87 +2,109 @@
 
 import { useState, useEffect } from 'react'
 import Logo from '../../components/common/Logo'
-import { Lock, Mail, ArrowLeft, ShieldCheck } from 'lucide-react'
-import { createBrowserClient } from '@supabase/ssr'
+import { Lock, Mail, ArrowLeft, ShieldCheck, ShieldAlert, Eye, EyeOff, Clock } from 'lucide-react'
+
+function formatCountdown(totalSeconds: number): string {
+    const mins = Math.floor(totalSeconds / 60)
+    const secs = totalSeconds % 60
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
 
 export default function LoginPage() {
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
+    const [website, setWebsite] = useState('')
+    const [showPassword, setShowPassword] = useState(false)
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
+    const [isLocked, setIsLocked] = useState(false)
+    const [remainingSeconds, setRemainingSeconds] = useState(0)
+    const [attemptsLeft, setAttemptsLeft] = useState<number>(3)
 
     useEffect(() => {
         localStorage.removeItem('isAuthenticated')
         localStorage.removeItem('userRole')
+
+        let active = true
+        fetch('/api/auth/login', { cache: 'no-store' })
+            .then(res => (res.ok ? res.json() : null))
+            .then(data => {
+                if (!active || !data) return
+                if (data.locked && data.remainingSeconds > 0) {
+                    setIsLocked(true)
+                    setRemainingSeconds(data.remainingSeconds)
+                    setAttemptsLeft(0)
+                    setError('Akses login diblokir sementara selama 5 menit karena terlalu banyak percobaan gagal.')
+                } else if (typeof data.attemptsLeft === 'number') {
+                    setAttemptsLeft(data.attemptsLeft)
+                }
+            })
+            .catch(() => {})
+
+        return () => {
+            active = false
+        }
     }, [])
 
-    const supabase = createBrowserClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    )
+    useEffect(() => {
+        if (!isLocked || remainingSeconds <= 0) return
 
-    const logLoginActivity = async (userEmail: string, action: 'LOGIN_SUCCESS' | 'LOGIN_FAILED', details: string) => {
-        try {
-            await supabase.from('system_logs').insert([
-                {
-                    admin_name: userEmail,
-                    user_email: userEmail,
-                    action: action === 'LOGIN_SUCCESS' ? 'Login Berhasil' : 'Login Gagal',
-                    target: 'Dashboard Panel',
-                    type: 'users',
-                    module: 'Autentikasi',
-                    details: details,
+        const timer = setInterval(() => {
+            setRemainingSeconds(prev => {
+                if (prev <= 1) {
+                    setIsLocked(false)
+                    setAttemptsLeft(3)
+                    setError('')
+                    return 0
                 }
-            ])
-        } catch (logErr) {
-            console.error('Gagal mencatat log login:', logErr)
-        }
-    }
+                return prev - 1
+            })
+        }, 1000)
+
+        return () => clearInterval(timer)
+    }, [isLocked, remainingSeconds])
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (isLocked || loading) return
+
         setLoading(true)
         setError('')
 
-        const cleanEmail = email.trim()
-
         try {
-            const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-                email: cleanEmail,
-                password: password,
+            const response = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email: email.trim(),
+                    password,
+                    website,
+                }),
             })
 
-            if (authError) {
-                setError('Email atau kata sandi tidak valid.')
-                setLoading(false)
+            const data = await response.json().catch(() => ({}))
 
-                await logLoginActivity(cleanEmail, 'LOGIN_FAILED', 'Gagal login: Email atau kata sandi salah')
+            if (!response.ok) {
+                if (data.locked) {
+                    setIsLocked(true)
+                    setRemainingSeconds(data.remainingSeconds || 300)
+                    setAttemptsLeft(0)
+                } else if (typeof data.attemptsLeft === 'number') {
+                    setAttemptsLeft(data.attemptsLeft)
+                }
+                setError(data.error || 'Email atau kata sandi tidak valid.')
+                setLoading(false)
                 return
             }
 
-            const { data: profileData, error: profileError } = await supabase
-                .from('profiles')
-                .select('role')
-                .eq('id', authData.user?.id)
-                .single()
-
-            if (profileError && profileError.code !== 'PGRST116') {
-                console.error('Gagal mengambil profil:', profileError)
-            }
-
-            const userRole = (profileData?.role || 'admin').trim().toLowerCase()
-
+            const userRole = (data.role || 'admin').trim().toLowerCase()
             localStorage.setItem('isAuthenticated', 'true')
             localStorage.setItem('userRole', userRole)
 
-            await logLoginActivity(cleanEmail, 'LOGIN_SUCCESS', `Pengurus berhasil masuk dashboard dengan role: ${userRole}`)
-
             window.location.href = '/dashboard'
-        } catch (err) {
+        } catch {
             setError('Terjadi kesalahan pada sistem. Silakan coba lagi.')
             setLoading(false)
-
-            await logLoginActivity(cleanEmail, 'LOGIN_FAILED', 'Terjadi kesalahan sistem saat mencoba login')
         }
     }
 
@@ -161,13 +183,27 @@ export default function LoginPage() {
                         </div>
 
                         <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
+                            <input
+                                type="text"
+                                name="website"
+                                value={website}
+                                onChange={e => setWebsite(e.target.value)}
+                                tabIndex={-1}
+                                autoComplete="off"
+                                aria-hidden="true"
+                                className="hidden"
+                            />
+
                             <div>
                                 <label className="flex items-center gap-1.5 mb-2 text-xs sm:text-sm font-bold text-[var(--text-primary)] font-display uppercase tracking-wide">
                                     <Mail className="w-3.5 h-3.5 text-[var(--primary)]" /> Email
                                 </label>
                                 <input
                                     type="email"
-                                    className="w-full px-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface)] focus:outline-none focus:border-[var(--primary)] focus:shadow-[3px_3px_0_rgba(200,16,46,0.15)] transition-all text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)]"
+                                    autoComplete="email"
+                                    maxLength={254}
+                                    disabled={isLocked || loading}
+                                    className="w-full px-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface)] focus:outline-none focus:border-[var(--primary)] focus:shadow-[3px_3px_0_rgba(200,16,46,0.15)] transition-all text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] disabled:opacity-60 disabled:cursor-not-allowed"
                                     value={email}
                                     onChange={e => setEmail(e.target.value)}
                                     placeholder="nama@kaizen.id"
@@ -179,28 +215,62 @@ export default function LoginPage() {
                                 <label className="flex items-center gap-1.5 mb-2 text-xs sm:text-sm font-bold text-[var(--text-primary)] font-display uppercase tracking-wide">
                                     <Lock className="w-3.5 h-3.5 text-[var(--primary)]" /> Kata Sandi
                                 </label>
-                                <input
-                                    type="password"
-                                    className="w-full px-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface)] focus:outline-none focus:border-[var(--primary)] focus:shadow-[3px_3px_0_rgba(200,16,46,0.15)] transition-all text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)]"
-                                    value={password}
-                                    onChange={e => setPassword(e.target.value)}
-                                    placeholder="••••••••"
-                                    required
-                                />
+                                <div className="relative">
+                                    <input
+                                        type={showPassword ? 'text' : 'password'}
+                                        autoComplete="current-password"
+                                        maxLength={256}
+                                        disabled={isLocked || loading}
+                                        className="w-full pl-4 pr-11 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--surface)] focus:outline-none focus:border-[var(--primary)] focus:shadow-[3px_3px_0_rgba(200,16,46,0.15)] transition-all text-xs sm:text-sm font-medium text-[var(--text-primary)] placeholder-[var(--text-muted)] disabled:opacity-60 disabled:cursor-not-allowed"
+                                        value={password}
+                                        onChange={e => setPassword(e.target.value)}
+                                        placeholder="••••••••"
+                                        required
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPassword(prev => !prev)}
+                                        disabled={isLocked || loading}
+                                        aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors p-1 cursor-pointer disabled:opacity-50"
+                                    >
+                                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                    </button>
+                                </div>
                             </div>
 
-                            {error && (
-                                <div className="p-3.5 rounded-xl text-xs bg-[var(--error)]/10 text-[var(--error)] border-2 border-[var(--error)]/20 font-bold font-display tracking-wide">
-                                    {error}
+                            {isLocked && (
+                                <div className="p-3.5 rounded-xl text-xs bg-red-500/10 text-red-600 dark:text-red-400 border-2 border-red-500/30 font-bold font-display tracking-wide space-y-1.5">
+                                    <div className="flex items-center gap-2 uppercase">
+                                        <ShieldAlert className="w-4 h-4 shrink-0" />
+                                        <span>Akses Login Diblokir Sementara</span>
+                                    </div>
+                                    <p className="font-sans font-medium text-[11px] leading-relaxed">
+                                        Silakan coba lagi dalam:
+                                    </p>
+                                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-500/15 text-xs font-black">
+                                        <Clock className="w-3.5 h-3.5" />
+                                        <span>{formatCountdown(remainingSeconds)}</span>
+                                    </div>
+                                </div>
+                            )}
+
+                            {!isLocked && error && (
+                                <div className="p-3.5 rounded-xl text-xs bg-[var(--error)]/10 text-[var(--error)] border-2 border-[var(--error)]/20 font-bold font-display tracking-wide space-y-1">
+                                    <div>{error}</div>
                                 </div>
                             )}
 
                             <button
                                 type="submit"
                                 className="w-full py-3.5 px-4 bg-[var(--primary)] text-white text-xs font-bold tracking-widest uppercase rounded-xl border-2 border-transparent hover:border-[var(--mk-ink)] shadow-[4px_4px_0_rgba(0,0,0,0.1)] hover:shadow-[4px_4px_0_var(--mk-ink)] hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 cursor-pointer font-display disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none"
-                                disabled={loading}
+                                disabled={loading || isLocked}
                             >
-                                {loading ? 'Memverifikasi...' : 'Masuk ke Sistem'}
+                                {isLocked
+                                    ? `Diblokir (${formatCountdown(remainingSeconds)})`
+                                    : loading
+                                    ? 'Memverifikasi...'
+                                    : 'Masuk ke Sistem'}
                             </button>
                         </form>
                     </div>
