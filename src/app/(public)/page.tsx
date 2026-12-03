@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { createBrowserClient } from '@supabase/ssr'
+import { getCompletedAgendaIds } from '../../lib/agendaStatus'
 
 interface Agenda {
     id: string | number
@@ -90,7 +91,13 @@ export default function HomePage() {
                         .from('agendas')
                         .select('*')
 
-                    if (!error && data) setUpcomingAgendas(data as Agenda[])
+                    if (!error && data) {
+                        const completedSet = new Set(getCompletedAgendaIds())
+                        const activeAgendas = (data as Agenda[]).filter(
+                            item => !completedSet.has(String(item.id))
+                        )
+                        setUpcomingAgendas(activeAgendas)
+                    }
                     setIsLoadingAgendas(false)
                 }
 

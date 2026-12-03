@@ -3,11 +3,14 @@
 import { useState, useEffect, useMemo } from 'react'
 import {
     Plus, Edit2, Trash2, ArrowLeft, AlertTriangle, Search,
-    RefreshCw, MapPin, Clock, Image as ImageIcon, Link as LinkIcon
+    RefreshCw, MapPin, Clock, Image as ImageIcon, Link as LinkIcon,
+    CheckCircle2, RotateCcw
 } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
+import { getCompletedAgendaIds, setAgendaCompleted } from '../../../../lib/agendaStatus'
 
 type ViewMode = 'list' | 'create' | 'edit'
+type StatusFilter = 'all' | 'active' | 'completed'
 
 export interface Agenda {
     id: string
@@ -17,6 +20,7 @@ export interface Agenda {
     location: string
     time: string
     image_url?: string
+    is_completed?: boolean
     createdAt?: string
 }
 
@@ -27,8 +31,10 @@ export default function AdminAgendaPage() {
     const [deleteId, setDeleteId] = useState<string | null>(null)
 
     const [search, setSearch] = useState('')
+    const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
     const [isLoading, setIsLoading] = useState(true)
     const [isSaving, setIsSaving] = useState(false)
+    const [togglingId, setTogglingId] = useState<string | null>(null)
 
     const [form, setForm] = useState({
         title: '',
@@ -63,6 +69,7 @@ export default function AdminAgendaPage() {
             if (error) throw error
 
             if (data) {
+                const completedSet = new Set(getCompletedAgendaIds())
                 const formattedData: Agenda[] = data.map((item: any) => ({
                     id: item.id,
                     title: item.title,
@@ -71,6 +78,7 @@ export default function AdminAgendaPage() {
                     location: item.location || '',
                     time: item.time || '',
                     image_url: item.image_url || '',
+                    is_completed: completedSet.has(String(item.id)),
                     createdAt: item.created_at
                 }))
                 setItems(formattedData)
@@ -84,11 +92,17 @@ export default function AdminAgendaPage() {
     }
 
     const filteredItems = useMemo(() => {
-        return items.filter(m =>
-            m.title.toLowerCase().includes(search.toLowerCase()) ||
-            m.location.toLowerCase().includes(search.toLowerCase())
-        )
-    }, [items, search])
+        return items.filter(m => {
+            const matchesSearch =
+                m.title.toLowerCase().includes(search.toLowerCase()) ||
+                m.location.toLowerCase().includes(search.toLowerCase())
+            const matchesStatus =
+                statusFilter === 'all' ||
+                (statusFilter === 'active' && !m.is_completed) ||
+                (statusFilter === 'completed' && Boolean(m.is_completed))
+            return matchesSearch && matchesStatus
+        })
+    }, [items, search, statusFilter])
 
     const startCreate = () => {
         setForm({ title: '', date: '', month: '', location: '', time: '', imageUrl: '' })
@@ -147,11 +161,22 @@ export default function AdminAgendaPage() {
         try {
             const { error } = await supabase.from('agendas').delete().eq('id', id)
             if (error) throw error
+            setAgendaCompleted(id, false)
             setItems(prev => prev.filter(m => m.id !== id))
             setDeleteId(null)
         } catch (error: any) {
             alert(`Gagal menghapus data: ${error.message}`)
         }
+    }
+
+    const handleToggleCompleted = (item: Agenda) => {
+        const nextCompleted = !item.is_completed
+        setTogglingId(item.id)
+        setAgendaCompleted(item.id, nextCompleted)
+        setItems(prev =>
+            prev.map(m => (m.id === item.id ? { ...m, is_completed: nextCompleted } : m))
+        )
+        setTogglingId(null)
     }
 
     if (view === 'create' || view === 'edit') {
@@ -344,7 +369,7 @@ export default function AdminAgendaPage() {
             <div className="bg-[var(--card)] rounded-2xl border-2 border-[var(--border-strong)] overflow-hidden shadow-[4px_4px_0_var(--surface-2)] flex flex-col relative">
                 <div className="h-1 w-full bg-gradient-to-r from-[var(--accent)] via-[var(--primary)] to-[var(--accent-light)]" />
 
-                <div className="p-4 sm:p-5 border-b border-[var(--border)] bg-[var(--surface)]">
+                <div className="p-4 sm:p-5 border-b border-[var(--border)] bg-[var(--surface)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="relative w-full md:w-96 group">
                         <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-4 top-1/2 -translate-y-1/2 group-focus-within:text-[var(--primary)] transition-colors" />
                         <input
@@ -354,6 +379,26 @@ export default function AdminAgendaPage() {
                             onChange={e => setSearch(e.target.value)}
                             className="w-full pl-11 pr-4 py-2.5 sm:py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--background)] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus:shadow-[3px_3px_0_rgba(200,16,46,0.15)] transition-all text-xs sm:text-sm font-medium"
                         />
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                        {([
+                            { value: 'all', label: 'Semua' },
+                            { value: 'active', label: 'Aktif' },
+                            { value: 'completed', label: 'Selesai' }
+                        ] as const).map(tab => (
+                            <button
+                                key={tab.value}
+                                type="button"
+                                onClick={() => setStatusFilter(tab.value)}
+                                className={`px-3.5 py-2 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-wider border-2 transition-all cursor-pointer font-display ${
+                                    statusFilter === tab.value
+                                        ? 'bg-[var(--primary)] text-white border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)]'
+                                        : 'bg-[var(--background)] text-[var(--text-secondary)] border-[var(--border-strong)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
+                                }`}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
                     </div>
                 </div>
 
@@ -380,7 +425,7 @@ export default function AdminAgendaPage() {
                                 </tr>
                             ) : (
                                 filteredItems.map(m => (
-                                    <tr key={m.id} className="group">
+                                    <tr key={m.id} className={`group ${m.is_completed ? 'opacity-65' : ''}`}>
                                         <td className="pl-5 sm:pl-6">
                                             <div className="flex items-center gap-4">
                                                 {m.image_url ? (
@@ -400,8 +445,15 @@ export default function AdminAgendaPage() {
                                                         )}
                                                     </div>
                                                 )}
-                                                <div>
-                                                    <span className="font-black text-xs sm:text-sm text-[var(--text-primary)] font-display line-clamp-2 uppercase tracking-wide group-hover:text-[var(--primary)] transition-colors">{m.title}</span>
+                                                <div className="space-y-1">
+                                                    <span className={`font-black text-xs sm:text-sm text-[var(--text-primary)] font-display line-clamp-2 uppercase tracking-wide group-hover:text-[var(--primary)] transition-colors ${m.is_completed ? 'line-through' : ''}`}>{m.title}</span>
+                                                    <span className={`inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md border ${
+                                                        m.is_completed
+                                                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                                                            : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                                                    }`}>
+                                                        {m.is_completed ? 'Selesai (Disembunyikan)' : 'Aktif di Publik'}
+                                                    </span>
                                                 </div>
                                             </div>
                                         </td>
@@ -425,6 +477,24 @@ export default function AdminAgendaPage() {
                                         </td>
                                         <td className="pr-5 sm:pr-6 text-right">
                                             <div className="flex items-center justify-end gap-2">
+                                                <button
+                                                    onClick={() => handleToggleCompleted(m)}
+                                                    disabled={togglingId === m.id}
+                                                    className={`p-2 rounded-xl transition-colors cursor-pointer border-2 disabled:opacity-50 ${
+                                                        m.is_completed
+                                                            ? 'text-amber-600 bg-amber-500/10 border-amber-500/30 hover:bg-amber-500/20'
+                                                            : 'text-emerald-600 bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20'
+                                                    }`}
+                                                    title={m.is_completed ? 'Tampilkan Kembali di Halaman Publik' : 'Tandai Agenda Selesai'}
+                                                >
+                                                    {togglingId === m.id ? (
+                                                        <RefreshCw className="w-4 h-4 animate-spin" />
+                                                    ) : m.is_completed ? (
+                                                        <RotateCcw className="w-4 h-4" />
+                                                    ) : (
+                                                        <CheckCircle2 className="w-4 h-4" />
+                                                    )}
+                                                </button>
                                                 <button
                                                     onClick={() => startEdit(m)}
                                                     className="p-2 text-[var(--text-muted)] hover:text-[var(--primary)] hover:bg-[var(--primary)]/10 rounded-xl transition-colors cursor-pointer border-2 border-transparent hover:border-[var(--primary)]/20"
