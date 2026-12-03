@@ -22,12 +22,16 @@ import {
     ExternalLink,
     QrCode,
     Image as ImageIcon,
-    Users
+    Users,
+    Loader2,
+    FolderDown
 } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
 import Swal from 'sweetalert2'
 import IdCardResult from '../../../(public)/daftar-dad/IdCardResult'
 import type { IdCardInput } from '../../../(public)/daftar-dad/idCard'
+import { slugify } from '../../../(public)/daftar-dad/Format'
+import { createZipBlob, type ZipEntryInput } from '../../../../lib/zip'
 import QrCodeModal from '../../../../components/modules/QrCodeModal'
 
 export interface DadRegistrant {
@@ -72,6 +76,7 @@ export default function AdminDaftarDadPage() {
 
     const [selectedItem, setSelectedItem] = useState<DadRegistrant | null>(null)
     const [idCardItem, setIdCardItem] = useState<DadRegistrant | null>(null)
+    const [isDownloadingDetail, setIsDownloadingDetail] = useState<boolean>(false)
     const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null)
     const [isQrModalOpen, setIsQrModalOpen] = useState<boolean>(false)
 
@@ -297,12 +302,24 @@ export default function AdminDaftarDadPage() {
         }
     }
 
-    const handleExportCSV = () => {
+    const buildCsvContent = (items: DadRegistrant[]): string => {
         const delimiter = ';'
-        const headerArray = ['ID', 'Nama Lengkap', 'No. WhatsApp/HP', 'NIM', 'Asal', 'Tempat & Tanggal Lahir', 'Alamat Sekarang', 'Prodi', 'Status', 'Tanggal Daftar']
+        const headerArray = [
+            'ID',
+            'Nama Lengkap',
+            'No. WhatsApp/HP',
+            'NIM',
+            'Asal',
+            'Tempat & Tanggal Lahir',
+            'Alamat Sekarang',
+            'Prodi',
+            'Status',
+            'Tanggal Daftar',
+            'URL Bukti Pembayaran'
+        ]
         const headers = headerArray.join(delimiter) + '\n'
 
-        const rows = filteredList
+        const rows = items
             .map(r => {
                 const clean = (text: string) => `"${String(text).replace(/"/g, '""')}"`
                 return [
@@ -315,21 +332,118 @@ export default function AdminDaftarDadPage() {
                     clean(r.alamat_sekarang),
                     clean(r.prodi),
                     clean(r.status),
-                    clean(r.createdAt)
+                    clean(r.createdAt),
+                    clean(r.buktiPembayaranUrl || '-')
                 ].join(delimiter)
             })
             .join('\n')
 
-        const blob = new Blob(['\uFEFF' + headers + rows], { type: 'text/csv;charset=utf-8;' })
+        return '\uFEFF' + headers + rows
+    }
 
+    const triggerBlobDownload = (blob: Blob, filename: string) => {
         const url = window.URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url
-        a.download = `Pendaftar-DAD-${new Date().toISOString().slice(0, 10)}.csv`
+        a.download = filename
         document.body.appendChild(a)
         a.click()
         document.body.removeChild(a)
         window.URL.revokeObjectURL(url)
+    }
+
+    const getExtensionFromUrlOrType = (pathOrUrl: string, contentType?: string | null): string => {
+        const cleanPath = pathOrUrl.split('?')[0].split('#')[0]
+        const match = cleanPath.match(/\.([a-zA-Z0-9]{2,5})$/)
+        if (match) return match[1].toLowerCase()
+
+        if (contentType) {
+            if (contentType.includes('png')) return 'png'
+            if (contentType.includes('webp')) return 'webp'
+            if (contentType.includes('pdf')) return 'pdf'
+            if (contentType.includes('jpeg') || contentType.includes('jpg')) return 'jpg'
+        }
+        return 'jpg'
+    }
+
+    const fetchFileAsBytes = async (url: string, pathHint: string): Promise<{ data: Uint8Array; ext: string } | null> => {
+        try {
+            const res = await fetch(url)
+            if (!res.ok) return null
+            const contentType = res.headers.get('content-type')
+            const ext = getExtensionFromUrlOrType(pathHint || url, contentType)
+            const data = new Uint8Array(await res.arrayBuffer())
+            return { data, ext }
+        } catch {
+            return null
+        }
+    }
+
+    const handleExportCSV = () => {
+        const csvContent = buildCsvContent(filteredList)
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+        triggerBlobDownload(blob, `Pendaftar-DAD-${new Date().toISOString().slice(0, 10)}.csv`)
+    }
+
+    const handleDownloadDetailWithProof = async (item: DadRegistrant) => {
+        setIsDownloadingDetail(true)
+        try {
+            const encoder = new TextEncoder()
+            const folderName = `Detail-DAD-${slugify(item.namaLengkap)}`
+            const statusLabel = item.status === 'verified' ? 'Lolos Verifikasi' : item.status === 'rejected' ? 'Ditolak' : 'Menunggu'
+
+            const summaryText = [
+                'DATA DETAIL CALON PESERTA DAD',
+                '==============================',
+                `ID               : ${item.id}`,
+                `Nama Lengkap     : ${item.namaLengkap}`,
+                `No. WhatsApp/HP  : ${item.nomorHp}`,
+                `NIM              : ${item.nim}`,
+                `Program Studi    : ${item.prodi}`,
+                `Tempat, Tgl Lahir: ${item.tempatTanggalLahir}`,
+                `Asal Daerah      : ${item.asal}`,
+                `Domisili Sekarang: ${item.alamat_sekarang}`,
+                `Status           : ${statusLabel}`,
+                `Tanggal Daftar   : ${item.createdAt}`,
+                `Bukti Pembayaran : ${item.buktiPembayaranUrl || 'Belum diunggah'}`
+            ].join('\n')
+
+            const files: ZipEntryInput[] = [
+                {
+                    name: `${folderName}/data-detail.csv`,
+                    data: encoder.encode(buildCsvContent([item]))
+                },
+                {
+                    name: `${folderName}/ringkasan-detail.txt`,
+                    data: encoder.encode(summaryText)
+                }
+            ]
+
+            let proofDownloaded = false
+            if (item.buktiPembayaranUrl) {
+                const proof = await fetchFileAsBytes(item.buktiPembayaranUrl, item.buktiPembayaranPath)
+                if (proof) {
+                    files.push({
+                        name: `${folderName}/bukti-pembayaran.${proof.ext}`,
+                        data: proof.data
+                    })
+                    proofDownloaded = true
+                }
+            }
+
+            const zipBlob = createZipBlob(files)
+            triggerBlobDownload(zipBlob, `${folderName}.zip`)
+
+            if (item.buktiPembayaranUrl && !proofDownloaded) {
+                Toast.fire({ icon: 'warning', title: 'Data detail diunduh, namun file bukti pembayaran gagal diambil' })
+            } else {
+                Toast.fire({ icon: 'success', title: 'Data detail & bukti pembayaran berhasil diunduh' })
+            }
+        } catch (error: any) {
+            Toast.fire({ icon: 'error', title: `Gagal mengunduh data detail: ${error.message || 'Terjadi kesalahan'}` })
+        } finally {
+            setIsDownloadingDetail(false)
+        }
     }
 
     const getIdCardData = (item: DadRegistrant): IdCardInput => ({
@@ -667,6 +781,23 @@ export default function AdminDaftarDadPage() {
                                     <XCircle className="w-4 h-4 stroke-[2.5px]" /> Tolak
                                 </button>
                             </div>
+
+                            <button
+                                type="button"
+                                onClick={() => handleDownloadDetailWithProof(selectedItem)}
+                                disabled={isDownloadingDetail}
+                                className="mt-3 w-full py-3 px-4 bg-amber-500 text-white border-2 border-amber-600 hover:bg-amber-600 text-[10px] sm:text-xs font-black uppercase tracking-widest rounded-xl transition-all flex items-center justify-center gap-2 shadow-[3px_3px_0_rgba(217,119,6,0.3)] hover:shadow-[3px_3px_0_var(--mk-ink)] cursor-pointer hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                            >
+                                {isDownloadingDetail ? (
+                                    <>
+                                        <Loader2 className="w-4 h-4 stroke-[2.5px] animate-spin" /> Menyiapkan Paket ZIP...
+                                    </>
+                                ) : (
+                                    <>
+                                        <FolderDown className="w-4 h-4 stroke-[2.5px]" /> Unduh Data Detail &amp; Bukti Pembayaran
+                                    </>
+                                )}
+                            </button>
                         </div>
                     </div>
                 </div>
