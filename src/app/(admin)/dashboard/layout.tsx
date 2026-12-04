@@ -7,9 +7,10 @@ import Logo from '../../../components/common/Logo'
 import {
     LayoutDashboard, Newspaper, ShoppingBag, Users,
     GraduationCap, Building2, ShieldCheck, LogOut, Menu, X, MessageSquare, UserPlus,
-    Maximize, Minimize, PanelLeftClose, PanelLeft, Briefcase, CalendarDays
+    Maximize, Minimize, PanelLeftClose, PanelLeft, Briefcase, CalendarDays, Globe, Lock
 } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
+import { DEFAULT_WEB_SETTINGS, mergeWebSettings } from '../../../lib/webSettings'
 
 const roleLabels: Record<string, string> = {
     superadmin: 'Super Admin',
@@ -83,6 +84,12 @@ const menuItems = [
         icon: <ShieldCheck className="w-4 h-4 shrink-0" />,
         allowedRoles: ['superadmin']
     },
+    {
+        name: 'Pengaturan Web',
+        path: '/dashboard/pengaturan-web',
+        icon: <Globe className="w-4 h-4 shrink-0" />,
+        allowedRoles: ['superadmin']
+    },
 ]
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -94,6 +101,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const [isHovered, setIsHovered] = useState(false)
     const [isFullscreen, setIsFullscreen] = useState(false)
     const [role, setRole] = useState<string | null>(null)
+    const [adminPages, setAdminPages] = useState<Record<string, boolean>>(DEFAULT_WEB_SETTINGS.adminPages)
     const [isMounted, setIsMounted] = useState(false)
 
     const supabase = createBrowserClient(
@@ -123,6 +131,33 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         document.addEventListener('fullscreenchange', handleFullscreenChange)
         return () => document.removeEventListener('fullscreenchange', handleFullscreenChange)
     }, [router])
+
+    useEffect(() => {
+        if (!role || role === 'superadmin') return
+        let active = true
+
+        const fetchAdminAccess = async () => {
+            try {
+                const { data, error } = await supabase
+                    .from('site_settings')
+                    .select('value')
+                    .eq('key', 'web_settings')
+                    .maybeSingle()
+
+                if (!error && data?.value && active) {
+                    const merged = mergeWebSettings(data.value)
+                    setAdminPages(merged.adminPages)
+                }
+            } catch {
+                // Keep default access if unavailable
+            }
+        }
+
+        fetchAdminAccess()
+        return () => {
+            active = false
+        }
+    }, [role, pathname, supabase])
 
     const toggleCollapse = () => {
         setIsCollapsed(prev => {
@@ -165,7 +200,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         )
     }
 
-    const filteredMenu = menuItems.filter(item => item.allowedRoles.includes(role))
+    const filteredMenu = menuItems.filter(item => {
+        if (!item.allowedRoles.includes(role)) return false
+        if (role !== 'superadmin' && adminPages[item.path] === false) return false
+        return true
+    })
+    const matchedMenu = menuItems.find(
+        m => pathname === m.path || (m.path !== '/dashboard' && pathname.startsWith(`${m.path}/`))
+    )
+    const isRouteBlocked =
+        role !== 'superadmin' &&
+        Boolean(matchedMenu && (!matchedMenu.allowedRoles.includes(role) || adminPages[matchedMenu.path] === false))
     const currentMenuLabel = filteredMenu.find(m => m.path === pathname)?.name ?? 'Dashboard'
 
     const showExpandedUI = !isCollapsed || isHovered
@@ -308,7 +353,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </header>
 
                 <main className="flex-1 p-3.5 sm:p-5 md:p-6 lg:p-8 w-full min-w-0">
-                    {children}
+                    {isRouteBlocked ? (
+                        <div className="min-h-[60vh] flex items-center justify-center p-4">
+                            <div className="bg-[var(--card)] border-2 border-[var(--border-strong)] rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-[6px_6px_0_var(--surface-2)] text-center space-y-4">
+                                <div className="w-14 h-14 mx-auto rounded-2xl bg-red-500/10 border-2 border-red-500/30 flex items-center justify-center text-red-600">
+                                    <Lock className="w-7 h-7 stroke-[2.5px]" />
+                                </div>
+                                <h2 className="text-lg font-black text-[var(--text-primary)] font-display uppercase tracking-tight">
+                                    Akses Halaman Dibatasi
+                                </h2>
+                                <p className="text-xs sm:text-sm text-[var(--text-secondary)] font-medium leading-relaxed">
+                                    Akses ke halaman ini sedang dinonaktifkan oleh <strong>Super Admin</strong> melalui Pengaturan Web.
+                                </p>
+                                {filteredMenu[0] && (
+                                    <Link
+                                        href={filteredMenu[0].path}
+                                        className="inline-flex items-center justify-center py-2.5 px-5 bg-[var(--primary)] text-white text-xs font-black uppercase tracking-widest rounded-xl border-2 border-[var(--mk-ink)] shadow-[3px_3px_0_var(--mk-ink)] font-display"
+                                    >
+                                        Ke {filteredMenu[0].name}
+                                    </Link>
+                                )}
+                            </div>
+                        </div>
+                    ) : (
+                        children
+                    )}
                 </main>
             </div>
         </div>

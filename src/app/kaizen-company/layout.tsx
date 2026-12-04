@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { buildMetadata } from '../../lib/seo'
+import MaintenanceGuard from '../../components/common/MaintenanceGuard'
 
 export const metadata: Metadata = buildMetadata({
     title: 'Kaizen Company',
@@ -15,8 +16,10 @@ export default function KaizenCompanyLayout({
     children: React.ReactNode
 }) {
     return (
-        <div className="min-h-screen flex flex-col bg-[#0A0A0A] text-white font-sans scroll-smooth selection:bg-[#C8102E] selection:text-white">
-            {children}
-        </div>
+        <MaintenanceGuard>
+            <div className="min-h-screen flex flex-col bg-[#0A0A0A] text-white font-sans scroll-smooth selection:bg-[#C8102E] selection:text-white">
+                {children}
+            </div>
+        </MaintenanceGuard>
     )
 }

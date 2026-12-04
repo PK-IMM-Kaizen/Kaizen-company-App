@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { buildMetadata } from '../../lib/seo'
+import MaintenanceGuard from '../../components/common/MaintenanceGuard'
 
 export const metadata: Metadata = buildMetadata({
     title: 'Twibbon Resmi',
@@ -10,5 +11,5 @@ export const metadata: Metadata = buildMetadata({
 })
 
 export default function TwibbonLayout({ children }: { children: React.ReactNode }) {
-    return children
+    return <MaintenanceGuard>{children}</MaintenanceGuard>
 }
