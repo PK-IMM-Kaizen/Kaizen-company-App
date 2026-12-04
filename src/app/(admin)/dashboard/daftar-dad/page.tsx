@@ -24,7 +24,9 @@ import {
     Image as ImageIcon,
     Users,
     Loader2,
-    FolderDown
+    FolderDown,
+    ChevronLeft,
+    ChevronRight
 } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
 import Swal from 'sweetalert2'
@@ -70,6 +72,8 @@ export default function AdminDaftarDadPage() {
     const [isSaving, setIsSaving] = useState<boolean>(false)
     const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState<string>('all')
+    const [currentPage, setCurrentPage] = useState<number>(1)
+    const ITEMS_PER_PAGE = 10
 
     const [isRegistrationOpen, setIsRegistrationOpen] = useState<boolean>(false)
     const [isToggling, setIsToggling] = useState<boolean>(false)
@@ -227,6 +231,15 @@ export default function AdminDaftarDadPage() {
 
         return matchesSearch && matchesStatus
     })
+
+    useEffect(() => {
+        setCurrentPage(1)
+    }, [search, statusFilter])
+
+    const totalPages = Math.max(1, Math.ceil(filteredList.length / ITEMS_PER_PAGE))
+    const safePage = Math.min(currentPage, totalPages)
+    const startIndex = (safePage - 1) * ITEMS_PER_PAGE
+    const paginatedList = filteredList.slice(startIndex, startIndex + ITEMS_PER_PAGE)
 
     const handleUpdateStatus = async (id: string, newStatus: 'pending' | 'verified' | 'rejected') => {
         setIsSaving(true)
@@ -565,7 +578,7 @@ export default function AdminDaftarDadPage() {
                             </tr>
                             </thead>
                             <tbody>
-                            {filteredList.map(item => (
+                            {paginatedList.map(item => (
                                 <tr key={item.id} className="border-b-2 border-dashed border-[var(--border-strong)] hover:bg-[var(--surface)] transition-colors group">
                                     <td className="p-4 sm:p-5 pl-5 sm:pl-6 align-top">
                                         <div className="flex items-start gap-3">
@@ -663,6 +676,61 @@ export default function AdminDaftarDadPage() {
                         </table>
                     )}
                 </div>
+
+                {!isLoading && filteredList.length > 0 && (
+                    <div className="p-4 sm:p-5 border-t-2 border-[var(--border-strong)] bg-[var(--surface)] flex flex-col sm:flex-row items-center justify-between gap-4 font-display">
+                        <p className="text-[11px] sm:text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">
+                            Menampilkan <span className="text-[var(--text-primary)] font-black">{startIndex + 1}–{Math.min(startIndex + ITEMS_PER_PAGE, filteredList.length)}</span> dari <span className="text-[var(--text-primary)] font-black">{filteredList.length}</span> peserta
+                        </p>
+
+                        <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                            <button
+                                type="button"
+                                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                                disabled={safePage === 1}
+                                className="h-9 px-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--background)] text-[var(--text-primary)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-[10px] sm:text-xs font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                                <ChevronLeft className="w-4 h-4 stroke-[2.5px]" />
+                                <span className="hidden sm:inline">Prev</span>
+                            </button>
+
+                            {Array.from({ length: totalPages }, (_, idx) => idx + 1)
+                                .filter(page => page === 1 || page === totalPages || Math.abs(page - safePage) <= 1)
+                                .map((page, idx, arr) => {
+                                    const prevPage = arr[idx - 1]
+                                    const showEllipsis = prevPage !== undefined && page - prevPage > 1
+                                    return (
+                                        <span key={page} className="flex items-center gap-1.5">
+                                            {showEllipsis && (
+                                                <span className="px-1.5 text-xs font-black text-[var(--text-muted)]">...</span>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => setCurrentPage(page)}
+                                                className={`h-9 min-w-[36px] px-2.5 rounded-xl border-2 text-xs font-black transition-all cursor-pointer ${
+                                                    page === safePage
+                                                        ? 'bg-[var(--primary)] text-white border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)]'
+                                                        : 'bg-[var(--background)] text-[var(--text-primary)] border-[var(--border-strong)] hover:border-[var(--primary)] hover:text-[var(--primary)]'
+                                                }`}
+                                            >
+                                                {page}
+                                            </button>
+                                        </span>
+                                    )
+                                })}
+
+                            <button
+                                type="button"
+                                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                                disabled={safePage === totalPages}
+                                className="h-9 px-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--background)] text-[var(--text-primary)] hover:border-[var(--primary)] hover:text-[var(--primary)] text-[10px] sm:text-xs font-black uppercase tracking-wider flex items-center gap-1 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                                <span className="hidden sm:inline">Next</span>
+                                <ChevronRight className="w-4 h-4 stroke-[2.5px]" />
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {selectedItem && (
