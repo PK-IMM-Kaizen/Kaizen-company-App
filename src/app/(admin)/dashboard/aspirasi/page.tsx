@@ -17,6 +17,7 @@ import {
     UserX
 } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
+import PaginationBar from '../../../../components/common/PaginationBar'
 
 export interface AspirasiItem {
     id: string | number
@@ -36,6 +37,8 @@ export default function AdminAspirasiPage() {
     const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState<string>('all')
     const [categoryFilter, setCategoryFilter] = useState<string>('all')
+    const [currentPage, setCurrentPage] = useState<number>(1)
+    const ITEMS_PER_PAGE = 10
 
     const [selectedItem, setSelectedItem] = useState<AspirasiItem | null>(null)
     const [deleteId, setDeleteId] = useState<string | number | null>(null)
@@ -125,6 +128,14 @@ export default function AdminAspirasiPage() {
             return matchesSearch && matchesStatus && matchesCategory
         })
     }, [aspirasiList, search, statusFilter, categoryFilter])
+
+    useEffect(() => {
+        setCurrentPage(1)
+    }, [search, statusFilter, categoryFilter])
+
+    const totalPages = Math.max(1, Math.ceil(filteredList.length / ITEMS_PER_PAGE))
+    const safePage = Math.min(currentPage, totalPages)
+    const paginatedList = filteredList.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE)
 
     const handleUpdateStatus = async (id: string | number, newStatus: 'pending' | 'process' | 'resolved') => {
         setIsSaving(true)
@@ -305,7 +316,7 @@ export default function AdminAspirasiPage() {
                             </tr>
                             </thead>
                             <tbody>
-                            {filteredList.map(item => (
+                            {paginatedList.map(item => (
                                 <tr key={item.id} className="group">
                                     <td className="pl-5 sm:pl-6">
                                         {item.isAnonymous ? (
@@ -377,6 +388,16 @@ export default function AdminAspirasiPage() {
                         </table>
                     )}
                 </div>
+
+                {!isLoading && (
+                    <PaginationBar
+                        currentPage={safePage}
+                        totalItems={filteredList.length}
+                        itemsPerPage={ITEMS_PER_PAGE}
+                        itemLabel="aspirasi"
+                        onPageChange={setCurrentPage}
+                    />
+                )}
             </div>
 
             {selectedItem && (

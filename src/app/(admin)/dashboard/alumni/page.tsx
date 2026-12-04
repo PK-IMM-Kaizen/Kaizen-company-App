@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Plus, Edit2, Trash2, ArrowLeft, AlertTriangle, GraduationCap, RefreshCw, Camera, Search } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
+import PaginationBar from '../../../../components/common/PaginationBar'
 
 type ViewMode = 'list' | 'create' | 'edit'
 
@@ -23,6 +24,8 @@ export default function AdminAlumniPage() {
     const [editItem, setEditItem] = useState<Alumni | null>(null)
     const [deleteId, setDeleteId] = useState<string | null>(null)
     const [search, setSearch] = useState('')
+    const [currentPage, setCurrentPage] = useState<number>(1)
+    const ITEMS_PER_PAGE = 10
 
     const [isLoading, setIsLoading] = useState(true)
     const [isSaving, setIsSaving] = useState(false)
@@ -82,6 +85,14 @@ export default function AdminAlumniPage() {
             a.role.toLowerCase().includes(search.toLowerCase())
         )
     }, [items, search])
+
+    useEffect(() => {
+        setCurrentPage(1)
+    }, [search])
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE))
+    const safePage = Math.min(currentPage, totalPages)
+    const paginatedAlumni = filtered.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE)
 
     const startCreate = () => {
         setForm({ name: '', batch: '', bio: '', achievement: '', role: '', photo: '' })
@@ -431,7 +442,7 @@ export default function AdminAlumniPage() {
                                     </td>
                                 </tr>
                             ) : (
-                                filtered.map(a => (
+                                paginatedAlumni.map(a => (
                                     <tr key={a.id} className="group">
                                         <td className="pl-5 sm:pl-6">
                                             <div className="flex items-center gap-3.5">
@@ -483,6 +494,16 @@ export default function AdminAlumniPage() {
                         </table>
                     )}
                 </div>
+
+                {!isLoading && (
+                    <PaginationBar
+                        currentPage={safePage}
+                        totalItems={filtered.length}
+                        itemsPerPage={ITEMS_PER_PAGE}
+                        itemLabel="alumni"
+                        onPageChange={setCurrentPage}
+                    />
+                )}
             </div>
         </div>
     )

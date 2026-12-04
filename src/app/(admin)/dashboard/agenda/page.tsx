@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
 import { getCompletedAgendaIds, setAgendaCompleted } from '../../../../lib/agendaStatus'
+import PaginationBar from '../../../../components/common/PaginationBar'
 
 type ViewMode = 'list' | 'create' | 'edit'
 type StatusFilter = 'all' | 'active' | 'completed'
@@ -32,6 +33,8 @@ export default function AdminAgendaPage() {
 
     const [search, setSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+    const [currentPage, setCurrentPage] = useState<number>(1)
+    const ITEMS_PER_PAGE = 10
     const [isLoading, setIsLoading] = useState(true)
     const [isSaving, setIsSaving] = useState(false)
     const [togglingId, setTogglingId] = useState<string | null>(null)
@@ -103,6 +106,14 @@ export default function AdminAgendaPage() {
             return matchesSearch && matchesStatus
         })
     }, [items, search, statusFilter])
+
+    useEffect(() => {
+        setCurrentPage(1)
+    }, [search, statusFilter])
+
+    const totalPages = Math.max(1, Math.ceil(filteredItems.length / ITEMS_PER_PAGE))
+    const safePage = Math.min(currentPage, totalPages)
+    const paginatedItems = filteredItems.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE)
 
     const startCreate = () => {
         setForm({ title: '', date: '', month: '', location: '', time: '', imageUrl: '' })
@@ -424,7 +435,7 @@ export default function AdminAgendaPage() {
                                     </td>
                                 </tr>
                             ) : (
-                                filteredItems.map(m => (
+                                paginatedItems.map(m => (
                                     <tr key={m.id} className={`group ${m.is_completed ? 'opacity-65' : ''}`}>
                                         <td className="pl-5 sm:pl-6">
                                             <div className="flex items-center gap-4">
@@ -518,6 +529,16 @@ export default function AdminAgendaPage() {
                         </table>
                     )}
                 </div>
+
+                {!isLoading && (
+                    <PaginationBar
+                        currentPage={safePage}
+                        totalItems={filteredItems.length}
+                        itemsPerPage={ITEMS_PER_PAGE}
+                        itemLabel="agenda"
+                        onPageChange={setCurrentPage}
+                    />
+                )}
             </div>
         </div>
     )
