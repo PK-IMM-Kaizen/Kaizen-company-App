@@ -42,9 +42,8 @@ export interface News {
     category: string
     publishDate: string
     pwmuUrl: string
-    /** Berita PWMU langsung menuju artikel di pwmu.co; berita internal ke /berita/<slug>. */
+    /** Halaman detail; untuk berita PWMU berisi ringkasan + tombol ke pwmu.co. */
     href: string
-    isExternal: boolean
 }
 
 export interface BPH {
@@ -87,9 +86,8 @@ function toNews(row: NewsRow): News {
         cover: row.cover || '',
         category: row.category || 'Organisasi',
         publishDate: row.publish_date || '',
-        pwmuUrl,
-        href: isPwmu ? pwmuUrl : `/berita/${slug}`,
-        isExternal: isPwmu,
+        pwmuUrl: isPwmu ? pwmuUrl : '',
+        href: `/berita/${slug}`,
     }
 }
 

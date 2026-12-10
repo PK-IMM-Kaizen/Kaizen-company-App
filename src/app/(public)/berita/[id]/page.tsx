@@ -393,7 +393,7 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
             </article>
 
             {related.length > 0 && (
-                <section className="bg-[var(--mk-dark)] border-t-4 border-[var(--mk-yellow)] py-16 sm:py-24 relative overflow-hidden">
+                <section className="bg-[var(--mk-maroon-deep)] border-t-4 border-[var(--mk-yellow)] py-16 sm:py-24 relative overflow-hidden">
                     <div className="absolute top-0 right-0 w-64 h-64 bg-[var(--mk-maroon)] rounded-full blur-3xl opacity-20 -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
 
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
@@ -413,15 +413,13 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
                             {related.map(r => {
-                                const targetUrl = r.newsType === 'pwmu' ? r.pwmuUrl : `/berita/${r.slug}`
+                                const targetUrl = `/berita/${r.slug}`
                                 const isExternal = r.newsType === 'pwmu'
 
                                 return (
                                     <Link
                                         key={r.id}
                                         href={targetUrl}
-                                        target={isExternal ? "_blank" : "_self"}
-                                        rel={isExternal ? "noopener noreferrer" : ""}
                                         className="group cursor-pointer flex flex-col h-full bg-white border-2 border-[var(--mk-ink)] rounded-2xl overflow-hidden shadow-[4px_4px_0_var(--mk-ink)] sm:shadow-[6px_6px_0_var(--mk-ink)] hover:shadow-[6px_6px_0_var(--mk-orange)] md:hover:shadow-[8px_8px_0_var(--mk-orange)] hover:-translate-y-1.5 transition-all duration-300"
                                     >
                                         <div className="relative aspect-[4/3] overflow-hidden bg-[var(--mk-ink)] border-b-2 border-[var(--mk-ink)]">

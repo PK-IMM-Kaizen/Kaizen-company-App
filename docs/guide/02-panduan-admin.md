@@ -39,7 +39,7 @@ Menampilkan jumlah berita terbit, draft, produk aktif, total produk, pengurus, d
 1. Buka **Kelola Berita**, lalu tekan **Input Berita**.
 2. Pilih **sumber**:
    - **Berita Internal Kaizen**: tulis artikel dan unggah foto langsung;
-   - **Sinkronisasi PWMU.CO**: tautkan berita dari PWMU (isi URL `https://pwmu.co/...`). Di website, kartu berita ini langsung membuka artikel di PWMU.CO; halaman detailnya hanya menampilkan **ringkasan** + tombol **Baca Selengkapnya di PWMU.CO**. Jadi isi kolom **Ringkasan** dengan baik.
+   - **Sinkronisasi PWMU.CO**: tautkan berita dari PWMU (isi URL `https://pwmu.co/...`). Di website, kartu berita ini membuka halaman detail yang hanya menampilkan **ringkasan** + tombol **Baca Selengkapnya di PWMU.CO**. Jadi isi kolom **Ringkasan** dengan baik.
 3. Isi **judul** (wajib). **Slug** (alamat URL) dibuat otomatis dari judul.
 4. Isi ringkasan, isi berita, kategori, penulis, dan tanggal rilis.
 5. **Cover**: unggah gambar (PNG/JPG/WEBP) atau tempel URL gambar. Tambahkan **galeri** dengan **+ Tambah Foto**.

@@ -19,7 +19,7 @@ export default function ProfilePage() {
                         </span>
                         <div className="w-6 sm:w-8 h-[2px] bg-[var(--mk-orange)]"></div>
                     </div>
-                    <h1 className="mk-sticker-gradient text-[var(--mk-maroon)] text-5xl md:text-6xl lg:text-7xl tracking-tight relative flex justify-center w-full">
+                    <h1 className="mk-sticker-gradient text-[var(--mk-maroon)] text-[clamp(2.25rem,12vw,3rem)] md:text-6xl lg:text-7xl tracking-tight relative flex justify-center w-full px-2 sm:px-4">
                         <span aria-hidden="true" className="mk-sticker-stroke absolute text-transparent">Profil Organisasi</span>
                         <span className="mk-sticker-fill relative text-center">Profil Organisasi</span>
                     </h1>

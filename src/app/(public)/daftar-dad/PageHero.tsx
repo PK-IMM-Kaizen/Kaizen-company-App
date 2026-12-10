@@ -27,7 +27,7 @@ export default function PageHero() {
         <div className="flex flex-col items-center text-center">
             <StickerTitle
                 text={'Pendaftaran\nDAD 2026'}
-                className="text-[2.6rem] sm:text-6xl lg:text-7xl"
+                className="text-[clamp(2rem,11.5vw,2.6rem)] sm:text-6xl lg:text-7xl"
             />
             <p className="mt-5 max-w-md text-sm leading-relaxed text-white/85 sm:text-base">
                 Darul Arqam Dasar PK IMM Kaizen. Isi data, lakukan pembayaran, lalu unduh kartu pesertamu.

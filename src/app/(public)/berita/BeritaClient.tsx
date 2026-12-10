@@ -103,15 +103,14 @@ export default function BeritaClient({ initialNews }: { initialNews: NewsArticle
                 ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
                         {filtered.map(item => {
-                            const targetUrl = item.newsType === 'pwmu' ? item.pwmuUrl : `/berita/${item.slug}`
+                            // Semua berita membuka halaman detail; berita PWMU menampilkan ringkasan + tombol ke PWMU.CO.
+                            const targetUrl = `/berita/${item.slug}`
                             const isExternal = item.newsType === 'pwmu'
 
                             return (
                                 <Link
                                     key={item.id}
                                     href={targetUrl}
-                                    target={isExternal ? '_blank' : '_self'}
-                                    rel={isExternal ? 'noopener noreferrer' : ''}
                                     className="group cursor-pointer flex flex-col h-full bg-white border-2 border-[var(--mk-ink)] rounded-2xl overflow-hidden shadow-[4px_4px_0_var(--mk-ink)] sm:shadow-[6px_6px_0_var(--mk-ink)] hover:shadow-[6px_6px_0_var(--mk-orange)] md:hover:shadow-[8px_8px_0_var(--mk-orange)] hover:-translate-y-1.5 transition-all duration-300"
                                 >
                                     <div className="relative aspect-[4/3] overflow-hidden bg-[var(--mk-ink)] border-b-2 border-[var(--mk-ink)]">
@@ -168,7 +167,7 @@ export default function BeritaClient({ initialNews }: { initialNews: NewsArticle
 
                                         <div className="mt-auto pt-4 border-t-2 border-dashed border-[var(--mk-ink)]/30 flex items-center justify-between">
                                             <span className="text-[10px] sm:text-xs font-black text-[var(--mk-ink)] uppercase tracking-widest group-hover:text-[var(--mk-orange)] transition-colors flex items-center gap-2 font-display">
-                                                {isExternal ? 'Baca di PWMU.CO' : 'Baca Selengkapnya'}
+                                                {isExternal ? 'Baca Ringkasan' : 'Baca Selengkapnya'}
                                                 <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform group-hover:translate-x-1.5" />
                                             </span>
 

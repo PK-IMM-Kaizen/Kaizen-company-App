@@ -12,6 +12,9 @@
     /* Turunan palet */
     --mk-maroon-deep: #4a1011;
     --mk-maroon-soft: #8a3a3b;
+    /* Dipakai di markup (bg-[var(--mk-dark)] / bg-[var(--mk-light)]) tetapi sebelumnya tidak didefinisikan → latar transparan. */
+    --mk-dark: var(--mk-maroon-deep);
+    --mk-light: var(--mk-cream);
     --mk-orange-deep: #c77a1f;
     --mk-cream: #fff6dc;
     --mk-ink: #2a0d0e;
@@ -137,6 +140,14 @@ body {
 
 .mk-sticker-gradient > * {
     grid-area: 1 / 1;
+    /* Lapisan garis tepi & warna harus berukuran sama agar hurufnya menumpuk pas.
+       Kelas "absolute" di markup membuat lapisan tepi membungkus baris berbeda di HP. */
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-width: 100%;
+    text-align: center;
+    overflow-wrap: break-word;
 }
 
 .mk-sticker-stroke {

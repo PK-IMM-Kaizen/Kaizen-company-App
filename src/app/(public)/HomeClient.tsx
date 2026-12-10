@@ -195,7 +195,7 @@ export default function HomeClient({ initialData }: { initialData: Partial<HomeD
                                     key={item.id}
                                     className="group flex h-full flex-col overflow-hidden rounded-2xl border-2 border-[var(--mk-ink)] bg-white shadow-[6px_6px_0_var(--mk-ink)] transition-transform duration-300 hover:-translate-x-1 hover:-translate-y-1 hover:shadow-[10px_10px_0_var(--mk-ink)] sm:rounded-3xl"
                                 >
-                                    <Link href={item.href} {...(item.isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className="relative block aspect-[16/10] overflow-hidden border-b-2 border-[var(--mk-ink)] bg-[var(--mk-cream)]">
+                                    <Link href={item.href} className="relative block aspect-[16/10] overflow-hidden border-b-2 border-[var(--mk-ink)] bg-[var(--mk-cream)]">
                                         <RemoteImage
                                             src={item.cover}
                                             width={800}
@@ -213,7 +213,7 @@ export default function HomeClient({ initialData }: { initialData: Partial<HomeD
                                         <span className="mb-2 block font-display text-[10px] font-black uppercase tracking-widest text-[var(--mk-orange)] sm:text-xs">
                                             {item.publishDate}
                                         </span>
-                                        <Link href={item.href} {...(item.isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+                                        <Link href={item.href}>
                                             <h3 className="mb-3 line-clamp-2 font-display text-lg font-black uppercase leading-tight text-[var(--mk-ink)] transition-colors group-hover:text-[var(--mk-maroon)] sm:text-xl md:text-2xl">
                                                 {item.title}
                                             </h3>
