@@ -1,76 +1,84 @@
-# Security Test Report
+# Laporan Pengujian Keamanan
 
-**Date:** 2026-12-10 · **Environment:** local Windows 11 workstation, Node 24.19.0, Docker Desktop. **No active test was run against production.** The only production request was a read of the public Supabase Auth settings endpoint.
+**Tanggal:** 2026-12-10 · **Lingkungan:** workstation lokal Windows 11, Node 24.19.0, Docker Desktop. **Tidak ada pengujian aktif yang dijalankan ke produksi.** Satu-satunya request ke produksi adalah membaca endpoint publik pengaturan Supabase Auth.
 
-## 1. Methodology
+## 1. Metodologi
 
-1. Static analysis: manual review, Semgrep, gitleaks, and `npm audit`.
-2. Build and quality: `tsc --noEmit`, ESLint, and `next build`.
-3. HTTP checks against a locally running production build (`next start`, port 3123). Every request either stopped before reaching Supabase or used no session.
-4. Database: RLS tests in a throwaway `postgres:17-alpine` container. It emulates Supabase roles (`anon`, `authenticated`, `service_role`), `auth.uid()` (from `request.jwt.claims`) and the `storage` tables, using dummy users and rows only. Run it with `bash supabase/tests/rls/run.sh`; the full output is in [rls-test-output.txt](rls-test-output.txt).
+1. Analisis statis: review manual, Semgrep, gitleaks, dan `npm audit`.
+2. Build dan kualitas: `tsc --noEmit`, ESLint, dan `next build`.
+3. Pengecekan HTTP terhadap build produksi yang dijalankan lokal (`next start`, port 3123). Setiap request berhenti sebelum mencapai Supabase atau dikirim tanpa sesi.
+4. Database: pengujian RLS di container `postgres:17-alpine` sekali pakai. Container ini mengemulasikan role Supabase (`anon`, `authenticated`, `service_role`), `auth.uid()` (dari `request.jwt.claims`), dan tabel `storage`, hanya dengan pengguna dan data dummy. Jalankan dengan `bash supabase/tests/rls/run.sh`; output lengkapnya ada di [rls-test-output.txt](rls-test-output.txt).
 
-The RLS "before" state is a **simulated** permissive baseline modelled on Supabase's dashboard policy templates. It is **not** the production state, which has not been inspected. It exists to prove that the migration replaces such policies.
+Kondisi RLS "sebelum" adalah baseline longgar yang **disimulasikan**, meniru template policy dashboard Supabase. Itu **bukan** kondisi produksi, yang belum diperiksa. Baseline ini dipakai untuk membuktikan bahwa migrasi benar-benar menggantikan policy semacam itu.
 
-## 2. Results
+## 2. Hasil
 
-### 2.1 Static analysis
+### 2.1 Analisis statis
 
-| Check | Before | After | Status |
+| Pengecekan | Sebelum | Sesudah | Status |
 |---|---|---|---|
-| `npm audit` | 12 vulns (2 critical, 3 high, 7 moderate) | **0** | PASSED |
-| gitleaks, git history (83 commits) | 0 leaks | 0 leaks | PASSED |
-| gitleaks, working tree excl. `node_modules`/`.next` | 2 hits, both in `.env.local` (gitignored, never committed): expected | same | PASSED |
-| Service-role key in client bundle (`.next/static`, 78 files) | n/a (no build) | 0 hits | PASSED |
-| Semgrep 1.188.0, 6 rule packs | 0 findings / 95 files | 0 findings / 98 files | PASSED (note: it missed KZN-05, found manually) |
+| `npm audit` | 12 kerentanan (2 critical, 3 high, 7 moderate) | **0** | LULUS |
+| gitleaks, riwayat git (83 commit) | 0 kebocoran | 0 kebocoran | LULUS |
+| gitleaks, working tree tanpa `node_modules`/`.next` | 2 temuan, keduanya di `.env.local` (ada di gitignore, tidak pernah di-commit): wajar | sama | LULUS |
+| Service-role key di bundle client (`.next/static`, 78 file) | n/a (belum di-build) | 0 temuan | LULUS |
+| Semgrep 1.188.0, 6 paket rule | 0 temuan / 95 file | 0 temuan / 98 file | LULUS (catatan: KZN-05 terlewat oleh Semgrep dan ditemukan secara manual) |
 
-### 2.2 Build and quality
+### 2.2 Build dan kualitas
 
-| Check | Result | Status |
+| Pengecekan | Hasil | Status |
 |---|---|---|
-| `tsc --noEmit` | 0 errors | PASSED |
-| `next build` (16.5.1) | succeeded, 31 routes | PASSED |
-| ESLint, whole project | 82 errors / 56 warnings, **all pre-existing** (mostly `no-explicit-any`); 0 introduced by this change (checked line by line against the diff) | PASSED (no regression) |
-| Existing automated tests | none exist in the repo | NOT TESTED |
+| `tsc --noEmit` | 0 error | LULUS |
+| `next build` (16.5.1) | berhasil, 31 route | LULUS |
+| ESLint, seluruh project | 82 error / 56 warning, **semuanya sudah ada sebelumnya** (kebanyakan `no-explicit-any`); 0 berasal dari perubahan ini (dicek baris per baris terhadap diff) | LULUS (tanpa regresi) |
+| Tes otomatis yang ada | repo tidak punya tes | TIDAK DIUJI |
 
-### 2.3 HTTP checks (local production build)
+### 2.3 Pengecekan HTTP (build produksi lokal)
 
-| Test | Expected | Actual | Status |
+| Pengujian | Diharapkan | Hasil | Status |
 |---|---|---|---|
-| Security headers on `/login` | XFO DENY, nosniff, Referrer-Policy, `X-XSS-Protection: 0`, Permissions-Policy, HSTS, COOP, CSP-Report-Only, no `X-Powered-By` | all present, `X-Powered-By` absent | PASSED |
-| `GET /dashboard` with no session | redirect to /login | 307 → /login | PASSED |
-| `GET /dashboard/users` with no session | redirect to /login | 307 → /login | PASSED |
-| `GET /api/users` with no session | 401 | 401 `Unauthorized` | PASSED |
-| `POST /api/users` with `Origin: https://evil.example` | 403 | 403 | PASSED |
-| `DELETE /api/users` same-origin, no session | 401 | 401 | PASSED |
-| `POST /api/auth/login` cross-origin | 403 | 403 | PASSED |
-| Login honeypot | 400 + counts attempt | 400, `attemptsLeft: 2` | PASSED |
-| `/api/*` caching | `no-store` | `Cache-Control: no-store` | PASSED |
-| JSON-LD serializer with `</script><script>alert(1)</script>` | no `</script>` in output, JSON round-trips | `</script>…`, round-trip ok | PASSED |
+| Security header di `/login` | XFO DENY, nosniff, Referrer-Policy, `X-XSS-Protection: 0`, Permissions-Policy, HSTS, COOP, CSP-Report-Only, tanpa `X-Powered-By` | semua ada, `X-Powered-By` tidak ada | LULUS |
+| `GET /dashboard` tanpa sesi | redirect ke /login | 307 → /login | LULUS |
+| `GET /dashboard/users` tanpa sesi | redirect ke /login | 307 → /login | LULUS |
+| `GET /api/users` tanpa sesi | 401 | 401 `Unauthorized` | LULUS |
+| `POST /api/users` dengan `Origin: https://evil.example` | 403 | 403 | LULUS |
+| `DELETE /api/users` same-origin, tanpa sesi | 401 | 401 | LULUS |
+| `POST /api/auth/login` lintas origin | 403 | 403 | LULUS |
+| Honeypot login | 400 + dihitung sebagai percobaan | 400, `attemptsLeft: 2` | LULUS |
+| Cache `/api/*` | `no-store` | `Cache-Control: no-store` | LULUS |
+| Serializer JSON-LD dengan `</script><script>alert(1)</script>` | tidak ada `</script>` di output, JSON tetap bisa di-parse | `</script>…`, parse ulang berhasil | LULUS |
 
-### 2.4 RLS / Storage (local Postgres)
+### 2.4 RLS / Storage (Postgres lokal)
 
-| Run | Pass | Fail |
+| Putaran | Lulus | Gagal |
 |---|---|---|
-| Simulated baseline (before migration) | 43 | **47** |
-| After migration | **91** | **0** |
-| Migration applied twice (idempotency) | succeeded | — |
+| Baseline simulasi (sebelum migrasi) | 43 | **47** |
+| Sesudah migrasi | **91** | **0** |
+| Migrasi diterapkan dua kali (idempoten) | berhasil | — |
 
-What the 91 checks cover: anon reads (published vs draft news, PII, logs, profiles, non-public settings); anon mass-assignment attempts (pre-verified DAD, external photo URL, resolved aspiration, forged logs); anon storage (upload into folders or admin buckets, list/overwrite/delete proofs); a self-registered "member" account (role escalation, PII, content edits, settings, storage); an authenticated account without a profile; admin CRUD on every table and bucket, plus the superadmin-only boundaries; superadmin stored as `' SuperAdmin '` (normalisation); and structural checks (no unconditional write policy, global storage policy dropped, unrelated-bucket policy preserved, bucket private, `search_path` pinned).
+Cakupan 91 pengecekan:
+* Pembacaan oleh anon: berita terbit vs draft, data pribadi, log, profil, dan pengaturan non-publik.
+* Percobaan mass assignment oleh anon: DAD yang sudah "terverifikasi", URL foto eksternal, aspirasi berstatus selesai, log palsu.
+* Storage oleh anon: upload ke folder atau bucket admin, serta melihat daftar, menimpa, dan menghapus bukti pembayaran.
+* Akun "member" yang mendaftar sendiri: menaikkan role, data pribadi, mengubah konten, pengaturan, storage.
+* Akun terautentikasi tanpa profil.
+* CRUD admin di semua tabel dan bucket, serta batas khusus superadmin.
+* Superadmin yang tersimpan sebagai `' SuperAdmin '` (normalisasi).
+* Pengecekan struktur: tidak ada policy tulis tanpa syarat, policy storage global terhapus, policy bucket lain tetap ada, bucket privat, `search_path` terkunci.
 
-Examples of baseline failures that the migration fixes: `anon | read dad_registrations PII`, `authenticated | stranger: escalate own role`, `stranger: change web_settings`, `anon | storage: list payment proofs`, `anon | forge system_logs`.
+Contoh kegagalan baseline yang diperbaiki migrasi: `anon | read dad_registrations PII`, `authenticated | stranger: escalate own role`, `stranger: change web_settings`, `anon | storage: list payment proofs`, `anon | forge system_logs`.
 
-## 3. Not tested / blocked
+## 3. Tidak diuji / terblokir
 
-| Area | Status | Reason |
+| Area | Status | Alasan |
 |---|---|---|
-| Live production RLS policies | BLOCKED | Needs DB access; testing on production is prohibited. Run `supabase/audit/01_inspect_current_security.sql` |
-| Migration against the real schema | NOT TESTED | Column types are inferred from code. Must be applied to a Supabase branch or staging first |
-| Supabase Storage service behaviour (MIME/size enforcement, signed URLs) | NOT TESTED | The local emulation covers only the `storage.objects` policies, not the Storage API |
-| Full login flow and dashboard click-through after the changes | NOT TESTED | Requires credentials and would hit production Auth; do it on preview + staging |
-| DAST (OWASP ZAP) | NOT TESTED | No staging target |
-| CSP violations in real browsing | NOT TESTED | Report-Only header deployed for that purpose |
-| Vercel settings (Deployment Protection, preview env vars) | NOT TESTED | No dashboard access |
+| Policy RLS produksi yang aktif | TERBLOKIR | Butuh akses DB; pengujian di produksi dilarang. Jalankan `supabase/audit/01_inspect_current_security.sql` |
+| Migrasi terhadap skema asli | TIDAK DIUJI | Tipe kolom disimpulkan dari kode. Harus diterapkan ke branch Supabase atau staging dulu |
+| Perilaku layanan Supabase Storage (penegakan MIME/ukuran, signed URL) | TIDAK DIUJI | Emulasi lokal hanya mencakup policy `storage.objects`, bukan Storage API |
+| Alur login lengkap dan semua halaman dashboard setelah perubahan | TIDAK DIUJI | Butuh kredensial dan akan mengenai Auth produksi; lakukan di preview + staging |
+| DAST (OWASP ZAP) | TIDAK DIUJI | Tidak ada target staging |
+| Pelanggaran CSP saat browsing sungguhan | TIDAK DIUJI | Header Report-Only dipasang justru untuk mengamati ini |
+| Pengaturan Vercel (Deployment Protection, env var preview) | TIDAK DIUJI | Tidak ada akses dashboard |
 
-## 4. Remaining risks
+## 4. Risiko yang tersisa
 
-Until steps 1–5 of the rollout in [SECURITY_REMEDIATION.md](SECURITY_REMEDIATION.md#5-rollout-order-required) are done, **KZN-02 remains the dominant risk**. The code changes do not protect data that the browser can query directly. Passing scans do not mean the application is secure.
+Sebelum langkah 1–5 di [urutan rollout](SECURITY_REMEDIATION.md#5-urutan-rollout-wajib) selesai, **KZN-02 tetap menjadi risiko utama**. Perubahan kode tidak melindungi data yang bisa di-query langsung dari browser. Lulus scan tidak berarti aplikasi sudah aman.
