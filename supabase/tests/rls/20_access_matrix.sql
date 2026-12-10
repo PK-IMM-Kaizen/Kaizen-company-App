@@ -102,6 +102,14 @@ select rlstest.t('noprofile: read DAD PII',      $q$select * from public.dad_reg
 select rlstest.t('noprofile: publish news',      $q$insert into public.news (title, status) values ('spam','published')$q$, 'denied');
 select rlstest.t('noprofile: edit pengurus',     $q$update public.pengurus set name = 'x'$q$, 'blocked');
 
+-- ==================== admin yang DINONAKTIFKAN (di-ban) ====================
+reset role; select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000d1","role":"authenticated"}', false); set role authenticated;
+select rlstest.t('deactivated admin: read DAD PII',   $q$select * from public.dad_registrations$q$, 'rows=0');
+select rlstest.t('deactivated admin: read aspirations', $q$select * from public.aspirations$q$, 'rows=0');
+select rlstest.t('deactivated admin: publish news',   $q$insert into public.news (title, status) values ('x','published')$q$, 'denied');
+select rlstest.t('deactivated admin: edit agendas',   $q$update public.agendas set title = 'x'$q$, 'blocked');
+select rlstest.t('deactivated admin: read proofs',    $q$select * from storage.objects where bucket_id = 'dad_payments'$q$, 'rows=0');
+
 -- ================================= admin =================================
 reset role; select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', false); set role authenticated;
 select rlstest.t('admin: read DAD',                $q$select * from public.dad_registrations$q$, 'rows>0');

@@ -29,7 +29,8 @@
 | Gambar bukti pembayaran tidak muncul | Link berlaku 1 jam; muat ulang halaman Pendaftar DAD |
 | Upload gambar gagal | Periksa ukuran (alumni ≤ 2 MB) dan format (JPG/PNG/WEBP) |
 | Agenda yang ditandai selesai masih tampil di Beranda | Muat ulang Beranda. Jika gagal menandai dengan pesan "Kolom is_completed belum ada", pembaruan database belum diterapkan; hubungi developer |
-| Tombol nonaktifkan akun tidak berpengaruh | Keterbatasan yang diketahui; hapus akun untuk mencabut akses |
+| Akun saya tiba-tiba tidak bisa login / terlempar ke halaman login | Akun mungkin dinonaktifkan oleh Super Admin. Hubungi Super Admin |
+| Gagal menonaktifkan akun | Anda tidak bisa menonaktifkan akun sendiri. Untuk error lain, muat ulang halaman lalu coba lagi |
 | Perubahan belum tampil di website publik | Muat ulang halaman. Halaman Berita diperbarui paling lambat 5 menit |
 
 ## Melaporkan masalah

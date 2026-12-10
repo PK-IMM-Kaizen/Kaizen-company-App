@@ -86,7 +86,7 @@ flowchart TD
 | Bukti pembayaran bisa diakses publik | Diperbaiki di kode; bucket privat menunggu migrasi |
 | `/api/users` tanpa guard autentikasi | **Sudah diperbaiki** (hanya superadmin) |
 | Status aspirasi tidak konsisten (`unread` vs `pending`) | Diperbaiki di tampilan: dashboard kini menampilkan `unread` sebagai Menunggu. Nilai di database tetap `unread` sampai diubah admin |
-| Tombol nonaktifkan akun memanggil endpoint yang tidak ada | Masih ada (lihat [SRS §8](SRS.md#8-keterbatasan-dan-isu-yang-diketahui)) |
+| Tombol nonaktifkan akun memanggil endpoint yang tidak ada | Diperbaiki (`PATCH /api/users/status`); pemblokiran di database berlaku setelah migrasi |
 | Status "agenda selesai" hanya tersimpan di browser admin | Diperbaiki di kode (kolom `agendas.is_completed`); berlaku setelah migrasi diterapkan |
 
 ## 9. Pertanyaan terbuka

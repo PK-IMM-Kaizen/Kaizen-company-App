@@ -87,6 +87,7 @@ Format: **ID — deskripsi.** *Input → proses → output / aturan.*
 - **SRS-AUTH-04** — Setiap login berhasil, gagal, dan diblokir dicatat ke `system_logs`.
 - **SRS-AUTH-05** — Akses `/dashboard/*` tanpa sesi valid dan role dashboard dialihkan ke `/login`. Admin yang membuka halaman khusus superadmin dialihkan ke `/dashboard`.
 - **SRS-AUTH-06** — Logout menghapus sesi Supabase dan data role di browser.
+- **SRS-AUTH-07** — Akun yang dinonaktifkan superadmin tidak bisa login dan langsung kehilangan akses dashboard serta data.
 
 ### 3.6 Dashboard admin
 - **SRS-ADM-01 Ringkasan** — jumlah berita terbit, draft, produk aktif, total produk, pengurus, alumni; 5 berita terbaru; 3 aktivitas terakhir.
@@ -103,7 +104,7 @@ Format: **ID — deskripsi.** *Input → proses → output / aturan.*
 
 ### 3.7 Superadmin
 - **SRS-SA-01 Profil organisasi** — nama, singkatan, tahun berdiri, deskripsi, alamat, email, Instagram, WhatsApp, logo.
-- **SRS-SA-02 Pengguna & Akses** — buat akun (email, password 8–72 karakter, role), ubah role/password, hapus akun. Tidak bisa menghapus atau menurunkan role akun sendiri.
+- **SRS-SA-02 Pengguna & Akses** — buat akun (email, password 8–72 karakter, role), ubah role/password, hapus akun, **aktifkan/nonaktifkan** akun (dengan konfirmasi). Akun nonaktif di-ban di Supabase Auth: tidak bisa login, sesi berjalan ditolak, dan RLS menolak aksesnya. Tidak bisa menghapus, menonaktifkan, atau menurunkan role akun sendiri.
 - **SRS-SA-03 Pengaturan Web** —
   - *Akses Halaman Publik:* aktif/nonaktifkan tiap halaman publik; maintenance global.
   - *Tampilan Maintenance:* judul dan pesan.
@@ -165,7 +166,7 @@ Lihat [desain database](../technical/database-design.md) untuk tabel, kolom, buc
 | ID | Isu | Dampak | Usulan |
 |---|---|---|---|
 | ISU-01 | ~~Status "agenda selesai" hanya di `localStorage` browser admin~~ | **Diperbaiki di kode** (kolom `agendas.is_completed`). Berlaku setelah migrasi `20261211000000_agenda_completed.sql` diterapkan; sebelum itu tombol tandai selesai menampilkan pesan error | Terapkan migrasi |
-| ISU-02 | Tombol aktif/nonaktif akun memanggil `PATCH /api/users/status` yang belum ada | Akun tidak benar-benar dinonaktifkan | Implementasikan endpoint (ban user + `profiles.is_active`); sementara gunakan hapus akun |
+| ISU-02 | ~~Tombol aktif/nonaktif akun memanggil endpoint yang tidak ada~~ | **Diperbaiki**: `PATCH /api/users/status` (ban Supabase Auth). Pemblokiran di level database berlaku setelah migrasi `20261212000000_dashboard_role_respects_ban.sql` | Terapkan migrasi |
 | ISU-03 | Status aspirasi di database `unread`, di dashboard `pending` | Sudah ditangani di tampilan; data lama tetap `unread` | Seragamkan nilai di database |
 | ISU-04 | Migrasi RLS belum diterapkan; pendaftaran akun Supabase masih terbuka | Risiko akses data oleh akun asing | Lihat [urutan rollout](../security/SECURITY_REMEDIATION.md#5-urutan-rollout-wajib) |
 | ISU-05 | Perlindungan brute-force login per instance serverless | Pembatasan bisa dilewati | CAPTCHA Supabase Auth / rate limit bersama |

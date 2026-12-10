@@ -136,22 +136,40 @@ export default function UsersManagementPage() {
         }
     }
 
-    const handleToggleStatus = async (id: string, currentStatus: boolean) => {
+    const handleToggleStatus = async (user: User) => {
+        const currentlyActive = user.is_active !== false
+        const nextActive = !currentlyActive
+
+        if (!nextActive) {
+            const confirm = await Swal.fire({
+                title: 'Nonaktifkan akun?',
+                text: `${user.email} tidak akan bisa login dan sesi yang sedang berjalan akan ditolak sampai diaktifkan kembali.`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc2626',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'Ya, Nonaktifkan',
+                cancelButtonText: 'Batal'
+            })
+            if (!confirm.isConfirmed) return
+        }
+
         try {
             const res = await fetch('/api/users/status', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id, is_active: !currentStatus })
+                body: JSON.stringify({ id: user.id, is_active: nextActive })
             })
-            if (!res.ok) throw new Error('Gagal mengubah status')
+            const data = await res.json().catch(() => ({}))
+            if (!res.ok) throw new Error(data.error || 'Gagal mengubah status akun.')
 
             Toast.fire({
                 icon: 'success',
-                title: `Akun berhasil di${!currentStatus ? 'aktifkan' : 'nonaktifkan'}!`
+                title: data.message || `Akun berhasil di${nextActive ? 'aktifkan' : 'nonaktifkan'}!`
             })
             fetchUsers()
         } catch (error) {
-            Toast.fire({ icon: 'error', title: 'Gagal mengubah status akun.' })
+            Toast.fire({ icon: 'error', title: error instanceof Error ? error.message : 'Gagal mengubah status akun.' })
         }
     }
 
@@ -323,7 +341,7 @@ export default function UsersManagementPage() {
                                     </td>
                                     <td className="p-4 sm:p-5 whitespace-nowrap">
                                         <button
-                                            onClick={() => handleToggleStatus(u.id, u.is_active)}
+                                            onClick={() => handleToggleStatus(u)}
                                             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer font-display border-2 hover:-translate-y-0.5 ${
                                                 u.is_active !== false
                                                     ? 'bg-[#dcfce7] text-[#166534] border-[#86efac] shadow-[2px_2px_0_#86efac] hover:bg-[#bbf7d0]'

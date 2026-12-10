@@ -1,66 +1,51 @@
 import { NextResponse } from 'next/server'
-import { createClient as createServerSupabase } from '../../../lib/supabase/server'
 import { getSupabaseAdmin } from '../../../lib/supabase/admin'
-import { verifySameOrigin } from '../../../lib/loginGuard'
-import { DASHBOARD_ROLES, normalizeRole } from '../../../lib/roles'
+import { DASHBOARD_ROLES } from '../../../lib/roles'
+import { NO_STORE, UUID_RE, jsonError, requireSuperAdmin, serverError } from '../../../lib/apiAuth'
 
 const ALLOWED_ROLES = new Set<string>(DASHBOARD_ROLES)
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const NO_STORE = { 'Cache-Control': 'no-store' }
-
-function jsonError(message: string, status: number) {
-    return NextResponse.json({ error: message }, { status, headers: NO_STORE })
-}
-
-// Log the real error on the server; send only a generic message to the client.
-function serverError(context: string, error: unknown, publicMessage: string, status = 400) {
-    console.error(`[api/users] ${context}:`, error instanceof Error ? error.message : error)
-    return jsonError(publicMessage, status)
-}
 
 function isValidPassword(password: unknown): password is string {
     return typeof password === 'string' && password.length >= 8 && password.length <= 72
 }
 
-async function requireSuperAdmin(request: Request, { mutation }: { mutation: boolean }) {
-    if (mutation && !verifySameOrigin(request)) {
-        return { error: jsonError('Permintaan tidak diizinkan.', 403) }
+// Source of truth for "aktif/nonaktif" is the Supabase Auth ban (banned_until),
+// set by PATCH /api/users/status. profiles.is_active is only a mirror.
+async function getBannedUserIds(): Promise<Set<string>> {
+    const admin = getSupabaseAdmin()
+    const banned = new Set<string>()
+    const now = Date.now()
+    for (let page = 1; page <= 50; page++) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 })
+        if (error) throw error
+        for (const u of data.users) {
+            if (u.banned_until && new Date(u.banned_until).getTime() > now) banned.add(u.id)
+        }
+        if (data.users.length < 1000) break
     }
-
-    const supabase = await createServerSupabase()
-    const {
-        data: { user },
-        error: userError,
-    } = await supabase.auth.getUser()
-
-    if (userError || !user) {
-        return { error: jsonError('Unauthorized', 401) }
-    }
-
-    const { data: profile, error: profileError } = await getSupabaseAdmin()
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single()
-
-    if (profileError || normalizeRole(profile?.role) !== 'superadmin') {
-        return { error: jsonError('Forbidden', 403) }
-    }
-
-    return { user }
+    return banned
 }
 
 export async function GET(request: Request) {
     const auth = await requireSuperAdmin(request, { mutation: false })
     if (auth.error) return auth.error
 
-    const { data: users, error } = await getSupabaseAdmin()
+    const { data: profiles, error } = await getSupabaseAdmin()
         .from('profiles')
         .select('*')
         .order('email', { ascending: true })
 
     if (error) return serverError('list users', error, 'Gagal memuat data pengguna.', 500)
+
+    let banned: Set<string>
+    try {
+        banned = await getBannedUserIds()
+    } catch (err) {
+        return serverError('list auth users', err, 'Gagal memuat status akun.', 500)
+    }
+
+    const users = (profiles || []).map((p: { id: string }) => ({ ...p, is_active: !banned.has(p.id) }))
     return NextResponse.json({ users }, { headers: NO_STORE })
 }
 

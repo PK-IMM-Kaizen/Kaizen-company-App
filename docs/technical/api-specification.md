@@ -12,6 +12,7 @@
 | `POST` | `/api/users` | superadmin | buat akun |
 | `PATCH` | `/api/users` | superadmin | ubah role dan/atau password |
 | `DELETE` | `/api/users?id=<uuid>` | superadmin | hapus akun |
+| `PATCH` | `/api/users/status` | superadmin | aktifkan / nonaktifkan akun |
 
 Semua respons berformat JSON dan diberi header `Cache-Control: no-store`.
 
@@ -68,7 +69,7 @@ Semua method mewajibkan sesi valid dengan role `superadmin`:
 ```json
 { "users": [ { "id": "uuid", "email": "admin@kaizen.id", "role": "admin", "is_active": true } ] }
 ```
-Diurutkan berdasarkan email. `500` jika gagal memuat.
+Diurutkan berdasarkan email. `is_active` dihitung dari status ban di Supabase Auth (`banned_until`), bukan dari kolom `profiles.is_active`. `500` jika gagal memuat.
 
 ### 4.2 `POST /api/users` — buat akun
 ```json
@@ -97,11 +98,20 @@ Akun dibuat dengan email langsung terkonfirmasi. **200** `{ "success": true, "me
 
 **200** `{ "success": true, "message": "Akun berhasil dihapus!" }` · **400** validasi/gagal.
 
+### 4.5 `PATCH /api/users/status` — aktifkan / nonaktifkan akun
+```json
+{ "id": "uuid", "is_active": false }
+```
+- `id` wajib UUID; `is_active` wajib boolean.
+- Tidak bisa menonaktifkan akun sendiri.
+- Nonaktif = **ban** di Supabase Auth (`ban_duration: 876000h`, ±100 tahun); aktif = `ban_duration: none`. Nilai disalin ke `profiles.is_active` (jika kolom ada).
+- Efek nonaktif: tidak bisa login; sesi berjalan ditolak proxy; RLS menolak semua akses admin (migrasi `20261212000000_dashboard_role_respects_ban.sql`).
+
+**200** `{ "success": true, "is_active": false, "message": "Akun berhasil dinonaktifkan!" }` · **400** validasi/gagal · **401/403** seperti di atas.
+
 ## 5. Endpoint yang dipanggil UI tetapi belum ada
 
-| Endpoint | Dipanggil dari | Status |
-|---|---|---|
-| `PATCH /api/users/status` `{ id, is_active }` | tombol aktif/nonaktif di `dashboard/users` | **Belum diimplementasikan** (404). Lihat [SRS ISU-02](../product/SRS.md#8-keterbatasan-dan-isu-yang-diketahui) |
+Tidak ada. (`PATCH /api/users/status` sudah diimplementasikan, lihat §4.5.)
 
 ## 6. API Supabase yang dipakai langsung dari browser
 

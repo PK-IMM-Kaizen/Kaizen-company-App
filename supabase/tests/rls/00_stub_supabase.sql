@@ -7,7 +7,7 @@ create role authenticated nologin;
 create role service_role nologin bypassrls;
 
 create schema auth;
-create table auth.users (id uuid primary key, email text);
+create table auth.users (id uuid primary key, email text, banned_until timestamptz);
 create function auth.uid() returns uuid language sql stable as $$
     select nullif(current_setting('request.jwt.claims', true)::json ->> 'sub', '')::uuid
 $$;
@@ -38,7 +38,7 @@ create table public.aspirations (id serial primary key, nama text, kategori text
 create table public.dad_registrations (
     id uuid primary key default gen_random_uuid(), nama_lengkap text, nomor_hp text, nim text,
     tempat_tanggal_lahir text, asal text, alamat_sekarang text, prodi text,
-    foto_url text, bukti_pembayaran_path text, status text default 'pending', created_at timestamptz default now()
+    foto_url text, bukti_pembayaran_path text, status_pembayaran text, created_at timestamptz default now() -- sama dengan produksi: belum ada kolom status
 );
 create table public.site_settings (key text primary key, value jsonb);
 create table public.organization_profile (id int primary key, name text);

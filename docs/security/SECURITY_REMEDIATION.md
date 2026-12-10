@@ -16,6 +16,7 @@ Semua perubahan masih **lokal dan belum di-commit**. Tidak ada yang di-deploy, d
 | KZN-06 | Query detail artikel difilter `status = 'published'` | `src/app/(public)/berita/[id]/page.tsx` |
 | KZN-11 | Secret HMAC cookie penjaga: fallback ke anon key dan string yang ditulis langsung di kode dihapus | `src/lib/loginGuard.ts` |
 | KZN-12 | `/api/users`: cek Origin pada request yang mengubah data, validasi UUID, error generik ke client (detail dicatat di log server), password 8–72 karakter, tidak bisa menurunkan role akun sendiri, `no-store`, client admin bersama yang dibuat saat dibutuhkan | `src/app/api/users/route.ts` |
+| KZN-14 | Endpoint baru `PATCH /api/users/status`: nonaktif = ban Supabase Auth (tidak bisa login, sesi ditolak proxy), aktif = cabut ban. Tidak bisa menonaktifkan diri sendiri. `GET /api/users` membaca status dari ban. UI: konfirmasi + perbaikan status terbalik. Migrasi RLS menolak akun yang di-ban | `src/app/api/users/status/route.ts` (baru), `src/lib/apiAuth.ts` (baru), `src/app/api/users/route.ts`, `src/app/(admin)/dashboard/users/page.tsx`, `supabase/migrations/20261212000000_dashboard_role_respects_ban.sql` |
 | KZN-13 | `Content-Security-Policy-Report-Only`, `X-XSS-Protection: 0`, `Cross-Origin-Opener-Policy: same-origin`, `poweredByHeader: false`, `Cache-Control: no-store` untuk `/api/*` | `next.config.ts` |
 | KZN-02, 04, 06, 07, 08, 10 | **Migrasi RLS + Storage** (sudah ditulis dan diuji lokal, **BELUM diterapkan**) | `supabase/migrations/20261210000000_security_hardening.sql` |
 | — | Query inspeksi read-only untuk database live | `supabase/audit/01_inspect_current_security.sql` |
@@ -68,7 +69,7 @@ Matriks akses dengan hak seminimal mungkin, disusun dari semua pemanggilan Supab
 2. Jalankan `supabase/audit/01_inspect_current_security.sql` (read-only) dan **simpan hasilnya**. Periksa query 7: setiap admin asli harus ber-role `admin` atau `superadmin`, kalau tidak, pengecekan login baru akan mengunci mereka. Periksa query 8 untuk akun yang mendaftar sendiri, lalu tinjau atau hapus.
 3. Deploy kode ini (preview dulu). Kode ini kompatibel dengan database saat ini.
 4. Terapkan migrasi ke **branch Supabase atau project staging**, lalu coba semua halaman dashboard dan kedua form publik.
-5. Terapkan migrasi ke produksi (SQL editor atau `supabase db push`) saat lalu lintas sepi. Untuk rollback, buat ulang policy yang disimpan di langkah 2.
+5. Terapkan migrasi ke produksi (SQL editor atau `supabase db push`) saat lalu lintas sepi, berurutan: `20261210…security_hardening`, `20261211…agenda_completed`, `20261212…dashboard_role_respects_ban`. Untuk rollback, buat ulang policy yang disimpan di langkah 2.
 6. Setelah sekitar seminggu tanpa laporan CSP yang sah di console browser, ganti nama header menjadi `Content-Security-Policy`.
 
 ## 6. Perubahan perilaku yang perlu diantisipasi
@@ -80,4 +81,4 @@ Matriks akses dengan hak seminimal mungkin, disusun dari semua pemanggilan Supab
 
 ## 7. Belum diperbaiki (lihat rekomendasi)
 
-KZN-09 (rate limit bersama / CAPTCHA), KZN-10 (CAPTCHA di form publik), KZN-14 (`/api/users/status` belum ada), KZN-15 (log audit berbasis trigger), KZN-17 (API key baru), KZN-18 (pemisahan environment preview), dan penegakan CSP.
+KZN-09 (rate limit bersama / CAPTCHA), KZN-10 (CAPTCHA di form publik), KZN-15 (log audit berbasis trigger), KZN-17 (API key baru), KZN-18 (pemisahan environment preview), dan penegakan CSP.

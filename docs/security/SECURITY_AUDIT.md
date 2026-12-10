@@ -134,7 +134,7 @@ Tingkat keparahan: CRITICAL / HIGH / MEDIUM / LOW / INFO. K/I/A = dampak terhada
 
 ### KZN-14 — Tombol "nonaktifkan akun" tidak berfungsi · LOW · TERKONFIRMASI (fungsional, berdampak keamanan)
 * **Komponen:** `src/app/(admin)/dashboard/users/page.tsx:141` memanggil `PATCH /api/users/status`, yang tidak ada (404). Superadmin bisa mengira akun sudah nonaktif padahal belum.
-* **Perbaikan:** **belum diubah**; lihat rekomendasi. Untuk sementara gunakan hapus akun.
+* **Perbaikan:** **selesai (2026-12-10).** `PATCH /api/users/status` mem-ban akun di Supabase Auth. UI juga diperbaiki: sebelumnya status kosong ditampilkan "Aktif" tetapi tombol mengirim "aktifkan". Migrasi `20261212000000_dashboard_role_respects_ban.sql` membuat RLS menolak akun yang di-ban.
 
 ### KZN-15 — Log aktivitas admin ditulis dari client dan bisa dipalsukan oleh admin · LOW · TERKONFIRMASI (desain)
 * `admin_name` diambil dari `localStorage`, sehingga admin mana pun bisa menulis baris log sembarang. Rekomendasi: tulis log dari trigger DB memakai `auth.uid()`.

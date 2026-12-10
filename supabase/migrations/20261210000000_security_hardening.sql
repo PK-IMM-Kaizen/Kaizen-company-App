@@ -26,6 +26,61 @@
 begin;
 
 -- -----------------------------------------------------------------------------
+-- 0a. dad_registrations.status: dipakai dashboard Pendaftar DAD (verifikasi) dan policy di bawah,
+--     tetapi belum ada di database produksi (yang ada hanya status_pembayaran, tidak dipakai kode).
+--     Data lama menjadi 'pending', sama seperti yang selama ini ditampilkan dashboard.
+--     status_pembayaran tidak diubah.
+-- -----------------------------------------------------------------------------
+alter table public.dad_registrations
+    add column if not exists status text not null default 'pending';
+
+do $$
+begin
+    if not exists (
+        select 1 from pg_constraint
+        where conname = 'dad_registrations_status_check'
+          and conrelid = 'public.dad_registrations'::regclass
+    ) then
+        alter table public.dad_registrations
+            add constraint dad_registrations_status_check
+            check (status in ('pending', 'verified', 'rejected'));
+    end if;
+end
+$$;
+
+-- -----------------------------------------------------------------------------
+-- 0. Preflight: stop with a clear message if a table/column the policies rely on is missing.
+--    (Columns were inferred from the app code, not from the live schema.)
+-- -----------------------------------------------------------------------------
+do $$
+declare
+    missing text;
+begin
+    select string_agg(format('%s.%s', r.tbl, r.col), ', ' order by r.tbl, r.col)
+    into missing
+    from (values
+        ('profiles', 'id'), ('profiles', 'role'),
+        ('news', 'status'),
+        ('aspirations', 'status'), ('aspirations', 'admin_note'),
+        ('dad_registrations', 'status'), ('dad_registrations', 'foto_url'),
+        ('dad_registrations', 'bukti_pembayaran_path'),
+        ('site_settings', 'key'),
+        ('agendas', 'id'), ('pengurus', 'id'), ('divisions', 'id'), ('alumni', 'id'),
+        ('products', 'id'), ('organization_profile', 'id'), ('system_logs', 'id')
+    ) as r(tbl, col)
+    where not exists (
+        select 1 from information_schema.columns c
+        where c.table_schema = 'public' and c.table_name = r.tbl and c.column_name = r.col
+    );
+
+    if missing is not null then
+        raise exception 'Migrasi dibatalkan, tidak ada yang diubah. Kolom/tabel tidak ditemukan: %', missing
+            using hint = 'Jalankan supabase/audit/02_check_required_columns.sql dan kirim hasilnya ke developer.';
+    end if;
+end
+$$;
+
+-- -----------------------------------------------------------------------------
 -- 1. Role helper functions (in a schema PostgREST does not expose)
 -- -----------------------------------------------------------------------------
 create schema if not exists private;

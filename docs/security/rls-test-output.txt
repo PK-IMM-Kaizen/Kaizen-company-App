@@ -13,12 +13,12 @@ FAIL | anon | read other site_settings | expected rows=0, got rows:1
 FAIL | anon | read aspirations | expected rows=0, got rows:1
 FAIL | anon | read dad_registrations PII | expected rows=0, got rows:1
 FAIL | anon | read system_logs | expected rows=0, got rows:1
-FAIL | anon | read profiles | expected rows=0, got rows:3
+FAIL | anon | read profiles | expected rows=0, got rows:4
 PASS | anon | submit aspiration | expected rows=1, got rows:1
 FAIL | anon | submit aspiration as resolved | expected denied, got rows:1
 FAIL | anon | submit aspiration w/ admin_note | expected denied, got rows:1
 PASS | anon | register DAD | expected rows=1, got rows:1
-FAIL | anon | register DAD pre-verified | expected denied, got rows:1
+FAIL | anon | register DAD pre-verified | expected denied, got err:42703
 FAIL | anon | register DAD external foto | expected denied, got rows:1
 FAIL | anon | register DAD bukti URL | expected denied, got rows:1
 PASS | anon | update news | expected blocked, got rows:0
@@ -36,7 +36,7 @@ FAIL | anon | storage: overwrite proof | expected blocked, got rows:1
 FAIL | anon | storage: delete proof | expected blocked, got rows:1
 {"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}
 PASS | authenticated | stranger: read own profile | expected rows>0, got rows:1
-FAIL | authenticated | stranger: read other profiles | expected rows=0, got rows:2
+FAIL | authenticated | stranger: read other profiles | expected rows=0, got rows:3
 FAIL | authenticated | stranger: escalate own role | expected denied, got rows:1
 FAIL | authenticated | stranger: insert own profile | expected denied, got err:23505
 FAIL | authenticated | stranger: read DAD PII | expected rows=0, got rows:1
@@ -47,7 +47,7 @@ FAIL | authenticated | stranger: publish news | expected denied, got rows:1
 FAIL | authenticated | stranger: edit news | expected blocked, got rows:2
 FAIL | authenticated | stranger: delete agendas | expected blocked, got rows:1
 FAIL | authenticated | stranger: mark agenda completed | expected blocked, got err:42703
-FAIL | authenticated | stranger: verify DAD | expected blocked, got rows:1
+FAIL | authenticated | stranger: verify DAD | expected blocked, got err:42703
 FAIL | authenticated | stranger: change web_settings | expected blocked, got rows:1
 FAIL | authenticated | stranger: insert setting | expected denied, got rows:1
 FAIL | authenticated | stranger: edit organization | expected blocked, got rows:1
@@ -58,6 +58,12 @@ FAIL | authenticated | stranger: storage delete images | expected blocked, got r
 FAIL | authenticated | noprofile: read DAD PII | expected rows=0, got rows:1
 FAIL | authenticated | noprofile: publish news | expected denied, got rows:1
 FAIL | authenticated | noprofile: edit pengurus | expected blocked, got rows:1
+{"sub":"00000000-0000-0000-0000-0000000000d1","role":"authenticated"}
+FAIL | authenticated | deactivated admin: read DAD PII | expected rows=0, got rows:1
+FAIL | authenticated | deactivated admin: read aspirations | expected rows=0, got rows:1
+FAIL | authenticated | deactivated admin: publish news | expected denied, got rows:1
+FAIL | authenticated | deactivated admin: edit agendas | expected blocked, got rows:1
+FAIL | authenticated | deactivated admin: read proofs | expected rows=0, got rows:1
 {"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}
 PASS | authenticated | admin: read DAD | expected rows>0, got rows:1
 PASS | authenticated | admin: read aspirations | expected rows>0, got rows:1
@@ -74,7 +80,7 @@ PASS | authenticated | admin: crud pengurus | expected rows=1, got rows:1
 PASS | authenticated | admin: crud divisions | expected rows=1, got rows:1
 PASS | authenticated | admin: crud alumni | expected rows=1, got rows:1
 PASS | authenticated | admin: crud products | expected rows=1, got rows:1
-PASS | authenticated | admin: verify DAD | expected rows=1, got rows:1
+FAIL | authenticated | admin: verify DAD | expected rows=1, got err:42703
 PASS | authenticated | admin: delete DAD | expected rows=1, got rows:1
 PASS | authenticated | admin: triage aspiration | expected rows=1, got rows:1
 PASS | authenticated | admin: toggle DAD open | expected rows=1, got rows:1
@@ -85,7 +91,7 @@ FAIL | authenticated | admin: edit organization | expected blocked, got rows:1
 PASS | authenticated | admin: append system_logs | expected rows=1, got rows:1
 FAIL | authenticated | admin: delete system_logs | expected denied, got rows:1
 FAIL | authenticated | admin: escalate own role | expected denied, got rows:1
-FAIL | authenticated | admin: read other profiles | expected rows=0, got rows:2
+FAIL | authenticated | admin: read other profiles | expected rows=0, got rows:3
 PASS | authenticated | admin: storage read proofs | expected rows>0, got rows:1
 PASS | authenticated | admin: storage upload news img | expected rows=1, got rows:1
 PASS | authenticated | admin: storage replace logo | expected rows=1, got rows:1
@@ -94,7 +100,7 @@ PASS | authenticated | admin: storage delete image | expected rows=1, got rows:1
 PASS | authenticated | super: read DAD | expected rows>0, got rows:1
 PASS | authenticated | super: save web_settings | expected rows>0, got rows:2
 PASS | authenticated | super: edit organization | expected rows=1, got rows:1
-FAIL | authenticated | super: escalate others | expected denied, got rows:3
+FAIL | authenticated | super: escalate others | expected denied, got rows:4
 FAIL | postgres | no unconditional write policy remains on app tables | found 15
 FAIL | postgres | global storage policy dropped | found 1
 PASS | postgres | unrelated bucket policy preserved | found 1
@@ -104,6 +110,7 @@ FAIL | postgres | dad_payments bucket is private | public=true
 ===== Applying migration =====
 -> /migrations/20261210000000_security_hardening.sql
 -> /migrations/20261211000000_agenda_completed.sql
+-> /migrations/20261212000000_dashboard_role_respects_ban.sql
 -> re-applying (idempotency check)
 
 ===== AFTER migration =====
@@ -166,6 +173,12 @@ PASS | authenticated | stranger: storage delete images | expected blocked, got r
 PASS | authenticated | noprofile: read DAD PII | expected rows=0, got rows:0
 PASS | authenticated | noprofile: publish news | expected denied, got err:42501
 PASS | authenticated | noprofile: edit pengurus | expected blocked, got rows:0
+{"sub":"00000000-0000-0000-0000-0000000000d1","role":"authenticated"}
+PASS | authenticated | deactivated admin: read DAD PII | expected rows=0, got rows:0
+PASS | authenticated | deactivated admin: read aspirations | expected rows=0, got rows:0
+PASS | authenticated | deactivated admin: publish news | expected denied, got err:42501
+PASS | authenticated | deactivated admin: edit agendas | expected blocked, got rows:0
+PASS | authenticated | deactivated admin: read proofs | expected rows=0, got rows:0
 {"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}
 PASS | authenticated | admin: read DAD | expected rows>0, got rows:1
 PASS | authenticated | admin: read aspirations | expected rows>0, got rows:1
@@ -208,7 +221,7 @@ PASS | postgres | global storage policy dropped | found 0
 PASS | postgres | unrelated bucket policy preserved | found 1
 PASS | postgres | agendas.is_completed boolean not null default false | found 1
 PASS | postgres | dad_payments bucket is private | public=false
-PASS | postgres | SECURITY DEFINER helpers pin search_path | dashboard_role=search_path=""; is_admin=search_path=""; is_superadmin=search_path=""
+PASS | postgres | SECURITY DEFINER helpers pin search_path | is_admin=search_path=""; is_superadmin=search_path=""; dashboard_role=search_path=""
 
-BEFORE: 43 pass / 53 fail
-AFTER:  97 pass / 0 fail
+BEFORE: 42 pass / 59 fail
+AFTER:  102 pass / 0 fail

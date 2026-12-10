@@ -17,7 +17,7 @@
 * **CAPTCHA untuk penulisan publik dan login** (KZN-09, KZN-10). Aktifkan CAPTCHA Supabase Auth (Cloudflare Turnstile atau hCaptcha) untuk sign-in. Jika pengiriman aspirasi dan DAD dipindah ke Route Handler dengan verifikasi Turnstile dan rate limiter bersama, policy INSERT untuk anon bisa dihapus sepenuhnya.
 * **Penyimpanan rate limit bersama** untuk `/api/auth/login`: penyimpanan in-memory hanya berlaku per instance Vercel. Gunakan rate limiting di WAF Vercel atau limiter berbasis KV.
 * **MFA (TOTP) untuk superadmin.** Supabase Auth mendukungnya; wajibkan `aal2` untuk `/api/users` dan halaman superadmin.
-* **Buat `PATCH /api/users/status`** (KZN-14) dengan `auth.admin.updateUserById(id, { ban_duration })` ditambah `profiles.is_active`, dan buat `private.dashboard_role()` mengembalikan null untuk profil yang nonaktif.
+* ~~Buat `PATCH /api/users/status`~~ (KZN-14): **sudah dikerjakan**. Terapkan migrasi `20261212000000_dashboard_role_respects_ban.sql` setelah migrasi keamanan.
 * **Log audit berbasis trigger** (KZN-15). Trigger `AFTER INSERT/UPDATE/DELETE` yang mencatat `auth.uid()` tidak bisa dipalsukan dari client. Setelah itu policy INSERT di `system_logs` bisa dicabut.
 * **File upload yatim:** job terjadwal, misalnya fungsi cron Supabase, yang menghapus objek `dad_photos` dan `dad_payments` yang tidak punya baris `dad_registrations` dan berumur lebih dari 24 jam.
 * **Tegakkan CSP** setelah seminggu mode Report-Only tanpa pelanggaran yang sah. Ke depannya, pertimbangkan nonce seperti di [panduan CSP Next.js](https://nextjs.org/docs/app/guides/content-security-policy) untuk menghilangkan `'unsafe-inline'` pada script (konsekuensinya, halaman harus dirender dinamis).

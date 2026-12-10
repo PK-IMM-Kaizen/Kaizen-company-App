@@ -55,6 +55,7 @@ Catatan: Next.js di repo ini versi 16 dan punya perubahan dari versi sebelumnya 
 - Migrasi ada di `supabase/migrations/` dan dijalankan berurutan sesuai nama file. **Jangan** menjalankannya langsung ke produksi tanpa staging.
   - `20261210000000_security_hardening.sql`: RLS + storage (ikuti urutan rollout keamanan).
   - `20261211000000_agenda_completed.sql`: menambah kolom `agendas.is_completed` (aman, tidak mengubah data lama; jalankan sebelum/bersamaan dengan deploy fitur agenda selesai).
+  - `20261212000000_dashboard_role_respects_ban.sql`: akun yang dinonaktifkan langsung kehilangan akses di RLS. **Wajib setelah** migrasi keamanan (memakai fungsi `private.dashboard_role`).
 - Sebelum menerapkan migrasi keamanan, jalankan `supabase/audit/01_inspect_current_security.sql` (read-only) dan simpan hasilnya untuk rollback.
 - Urutan lengkap: [SECURITY_REMEDIATION §5](../security/SECURITY_REMEDIATION.md#5-urutan-rollout-wajib).
 - Setiap tabel atau bucket baru: aktifkan RLS di migrasi yang sama dan tambahkan pengujian ke `supabase/tests/rls/20_access_matrix.sql`.

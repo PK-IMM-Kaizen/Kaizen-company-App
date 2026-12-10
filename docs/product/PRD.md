@@ -58,7 +58,7 @@ Dibangun dengan Next.js 16 (App Router) dan Supabase (Auth, Postgres, Storage), 
 | FR-14 | Admin membuka/menutup pendaftaran DAD, memverifikasi/menolak, melihat bukti bayar, mencetak ID card, ekspor CSV/ZIP | High | `dashboard/daftar-dad` |
 | FR-15 | Admin menindaklanjuti aspirasi (status + catatan) | High | `dashboard/aspirasi` |
 | FR-16 | Superadmin mengelola profil organisasi (termasuk logo) | Medium | `dashboard/organisasi` |
-| FR-17 | Superadmin membuat, mengubah role/password, dan menghapus akun pengurus | High | `dashboard/users`, `api/users` |
+| FR-17 | Superadmin membuat, mengubah role/password, menonaktifkan/mengaktifkan, dan menghapus akun pengurus | High | `dashboard/users`, `api/users`, `api/users/status` |
 | FR-18 | Superadmin mengatur maintenance (global/per halaman), pesan maintenance, WhatsApp bantuan, pengumuman, dan halaman dashboard yang boleh diakses admin | High | `dashboard/pengaturan-web`, `MaintenanceGuard.tsx` |
 | FR-19 | Daftar data di dashboard memakai paginasi dan pencarian | Medium | `PaginationBar.tsx` |
 
@@ -100,6 +100,7 @@ Rincian perilaku tiap kebutuhan ada di [SRS](SRS.md).
 - Pendaftaran DAD dikontrol `site_settings.is_dad_open`.
 - Biaya DAD 2026: Rp85.000 (konfigurasi di `src/app/(public)/daftar-dad/Payment.tsx`).
 - Admin hanya boleh mengubah `is_dad_open`; pengaturan web lain hanya superadmin.
+- Akun nonaktif (di-ban) tidak bisa login atau mengakses data sampai diaktifkan kembali.
 - Berita publik hanya `status = 'published'`.
 - Produk preorder memiliki `is_preorder`, `po_duration`, `dp_amount`.
 

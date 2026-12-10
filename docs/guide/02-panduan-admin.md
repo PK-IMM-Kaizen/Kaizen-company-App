@@ -21,6 +21,7 @@ Akun **tidak bisa dibuat sendiri**. Minta Super Admin membuatkan akun dengan ema
 | "Email atau kata sandi tidak valid" | Periksa ketikan, Caps Lock, dan spasi. Akun yang belum diberi role dashboard juga mendapat pesan ini; hubungi Super Admin |
 | "Akses Login Diblokir Sementara" | Sudah **3× salah**. Tunggu **5 menit** (hitung mundur tampil di layar), lalu coba lagi |
 | "Terlalu banyak permintaan" | Terlalu sering mencoba dalam 1 menit; tunggu sebentar |
+| Password benar tapi tetap gagal, padahal sebelumnya bisa | Akun Anda mungkin **dinonaktifkan** oleh Super Admin; hubungi Super Admin |
 
 ## 3. Mengenal dashboard
 

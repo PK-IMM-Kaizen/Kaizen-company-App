@@ -24,10 +24,17 @@ Tekan ikon **Edit** pada akun → ubah role dan/atau isi password baru → simpa
 Tekan ikon **Hapus**, lalu konfirmasi. Lakukan ini untuk pengurus yang sudah demisioner atau tidak aktif.
 
 Batasan pengaman:
-- Anda **tidak bisa menghapus** akun sendiri.
+- Anda **tidak bisa menghapus** atau **menonaktifkan** akun sendiri.
 - Anda **tidak bisa menurunkan** role akun sendiri menjadi Admin.
 
-> ⚠️ **Tombol aktif/nonaktif (Power)** belum berfungsi: akun **tidak** benar-benar dinonaktifkan. Untuk mencabut akses seseorang, **hapus** akunnya.
+### Menonaktifkan / mengaktifkan akun
+Gunakan ini untuk mencabut akses sementara tanpa menghapus akun (misalnya pengurus cuti, atau akun dicurigai dipakai orang lain).
+1. Tekan tombol status (**Aktif** / **Nonaktif**, ikon Power) pada akun.
+2. Saat menonaktifkan, konfirmasi dengan **Ya, Nonaktifkan**.
+3. Akun nonaktif **tidak bisa login**, dan sesi yang sedang terbuka langsung ditolak saat berpindah halaman.
+4. Tekan tombol yang sama untuk mengaktifkannya kembali. Password dan role tetap seperti semula.
+
+Anda tidak bisa menonaktifkan akun sendiri.
 
 Prinsip pemberian akses:
 - Berikan role **Super Admin** hanya kepada 1–2 orang (mis. Ketua Umum dan penanggung jawab IT).
@@ -76,7 +83,7 @@ Super Admin juga bertanggung jawab atas pengaturan di **Supabase** dan **Vercel*
 1. **Matikan pendaftaran akun publik** di Supabase → Authentication → Sign In / Providers → *Allow new users to sign up* = **off**. Akun pengurus tetap bisa dibuat lewat menu Pengguna & Akses.
 2. Pastikan migrasi keamanan database sudah diterapkan (koordinasi dengan developer).
 3. Jangan pernah membagikan **service-role key** Supabase. Key ini setara kunci utama seluruh database.
-4. Tinjau daftar akun setiap 3 bulan dan setiap pergantian pengurus.
+4. Tinjau daftar akun setiap 3 bulan dan setiap pergantian pengurus. Nonaktifkan atau hapus akun pengurus yang sudah tidak menjabat.
 5. Hapus data pendaftar DAD dan bukti pembayaran setelah kegiatan selesai sesuai kebijakan organisasi (UU PDP).
 6. Gunakan password yang kuat dan berbeda untuk akun Supabase, Vercel, dan dashboard.
 

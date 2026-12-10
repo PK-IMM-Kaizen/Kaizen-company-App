@@ -7,7 +7,7 @@
 - **Supabase Postgres**: diakses lewat PostgREST (`@supabase/supabase-js`).
 - **Supabase Storage**: file gambar dan bukti pembayaran.
 - **Supabase Auth**: tabel `auth.users`, dihubungkan ke `public.profiles`.
-- **Migrasi**: `supabase/migrations/`: `20261210000000_security_hardening.sql` (RLS + storage) dan `20261211000000_agenda_completed.sql` (kolom `agendas.is_completed`). Tabel lain dibuat lewat dashboard Supabase sebelum repo memakai migrasi.
+- **Migrasi**: `supabase/migrations/`: `20261210000000_security_hardening.sql` (RLS + storage), `20261211000000_agenda_completed.sql` (kolom `agendas.is_completed`), dan `20261212000000_dashboard_role_respects_ban.sql` (akun yang di-ban kehilangan hak admin di RLS). Tabel lain dibuat lewat dashboard Supabase sebelum repo memakai migrasi.
 
 ## 2. Diagram relasi
 
@@ -30,7 +30,7 @@ Relasi antar-tabel konten tidak memakai foreign key; `pengurus.division` dicocok
 | `id` | uuid, PK | = `auth.users.id` |
 | `email` | text | |
 | `role` | text | `admin` / `superadmin` (dinormalisasi lowercase + trim) |
-| `is_active` | boolean | ditampilkan di UI; belum dipakai untuk memblokir akses |
+| `is_active` | boolean | salinan status aktif untuk tampilan. Sumber kebenaran: ban di `auth.users.banned_until` (diatur `PATCH /api/users/status`) |
 
 Baris dibuat otomatis saat akun Auth dibuat (diduga lewat trigger — konfirmasi dengan query audit 6), lalu role di-update oleh `/api/users`.
 
@@ -91,7 +91,8 @@ Baris dibuat otomatis saat akun Auth dibuat (diduga lewat trigger — konfirmasi
 | `tempat_tanggal_lahir` | text | format `Kota, 1 Januari 2005` |
 | `foto_url` | text | URL publik di bucket `dad_photos` |
 | `bukti_pembayaran_path` | text | nama objek di bucket privat `dad_payments` |
-| `status` | text | `pending` / `verified` / `rejected` |
+| `status` | text, not null, default `pending`, check `pending`/`verified`/`rejected` | hasil verifikasi admin. Ditambahkan oleh migrasi `20261210000000_security_hardening.sql` (sebelumnya tidak ada di produksi) |
+| `status_pembayaran` | text | kolom lama, **tidak dipakai** kode |
 | `created_at` | timestamptz | |
 
 Data lama mungkin masih memakai kolom `tempat_lahir`, `tanggal_lahir`, `domisili`, `asal_komisariat` (dashboard masih membacanya untuk kompatibilitas).
@@ -123,7 +124,7 @@ Ringkasan dari `supabase/migrations/20261210000000_security_hardening.sql` (**be
 | `system_logs` | – | – | baca + tambah | baca + tambah |
 | `profiles` | – | baca diri sendiri | baca diri sendiri | baca diri sendiri |
 
-Fungsi bantu: `private.dashboard_role()`, `private.is_admin()`, `private.is_superadmin()` (SECURITY DEFINER, `search_path = ''`).
+Fungsi bantu: `private.dashboard_role()`, `private.is_admin()`, `private.is_superadmin()` (SECURITY DEFINER, `search_path = ''`). Setelah migrasi `20261212…`, `dashboard_role()` mengembalikan null untuk akun yang sedang di-ban, sehingga akun nonaktif diperlakukan seperti akun tanpa role.
 
 ## 5. Storage
 
