@@ -17,6 +17,7 @@ import {
     toIsoDate,
 } from '../../../../lib/seo'
 import { serializeJsonLd } from '../../../../lib/jsonLd'
+import { isOptimizableImage } from '../../../../lib/imageHosts'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
@@ -312,6 +313,7 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
                         <div className="w-full aspect-[4/3] sm:aspect-[16/9] bg-[var(--mk-ink)] mb-8 sm:mb-12 overflow-hidden rounded-xl border-2 border-[var(--mk-ink)] shadow-[4px_4px_0_var(--mk-ink)] relative group">
                             <Image
                                 src={item.cover}
+                                unoptimized={!isOptimizableImage(item.cover)}
                                 alt={item.title}
                                 fill
                                 sizes="(max-width: 1024px) 100vw, 1024px"
@@ -356,6 +358,7 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
                                     <div key={index} className="aspect-square relative bg-[var(--mk-light)] border-2 border-[var(--mk-ink)] rounded-xl overflow-hidden shadow-[4px_4px_0_var(--mk-ink)] hover:-translate-y-1 hover:shadow-[6px_6px_0_var(--mk-orange)] transition-all cursor-pointer">
                                         <Image
                                             src={imgUrl}
+                                            unoptimized={!isOptimizableImage(imgUrl)}
                                             alt={`Galeri ${index + 1} - ${item.title}`}
                                             fill
                                             sizes="(max-width: 768px) 50vw, 33vw"
@@ -425,6 +428,7 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
                                             {r.cover ? (
                                                 <Image
                                                     src={r.cover}
+                                                    unoptimized={!isOptimizableImage(r.cover)}
                                                     alt={r.title}
                                                     fill
                                                     sizes="(max-width: 768px) 100vw, 33vw"

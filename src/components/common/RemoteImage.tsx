@@ -1,12 +1,11 @@
 import Image from 'next/image'
 import type { ComponentProps } from 'react'
+import { isOptimizableImage } from '../../lib/imageHosts'
 
 // Foto dari Supabase Storage sering diunggah berukuran asli (bisa >1 MB).
 // Untuk host yang diizinkan di next.config.ts (images.remotePatterns), next/image
 // mengirim versi yang sudah diperkecil + WebP/AVIF; URL lain tetap memakai <img> biasa
 // (next/image akan error untuk host yang tidak terdaftar).
-const OPTIMIZABLE_PREFIX = `${process.env.NEXT_PUBLIC_SUPABASE_URL || ''}/storage/v1/object/public/`
-
 type Props = Omit<ComponentProps<'img'>, 'src' | 'alt' | 'width' | 'height'> & {
     src: string
     alt: string
@@ -17,10 +16,7 @@ type Props = Omit<ComponentProps<'img'>, 'src' | 'alt' | 'width' | 'height'> & {
 }
 
 export default function RemoteImage({ src, alt, width, height, sizes, ...rest }: Props) {
-    const canOptimize =
-        src.startsWith('/') ||
-        src.startsWith('https://pwmu.co/wp-content/uploads/') ||
-        (OPTIMIZABLE_PREFIX.length > '/storage/v1/object/public/'.length && src.startsWith(OPTIMIZABLE_PREFIX))
+    const canOptimize = isOptimizableImage(src)
 
     if (canOptimize) {
         return (

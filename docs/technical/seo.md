@@ -67,5 +67,6 @@ Validasi data terstruktur di produksi: [Rich Results Test](https://search.google
 ## 6. Catatan
 
 - Satu entri **Bidang** di database memakai foto `/img/divisions/organisasi.jpg` yang tidak ada di repo (404, gambar disembunyikan otomatis). Unggah ulang fotonya lewat dashboard Bidang.
+- Gambar dari host luar (mis. sampul berita dari **pwmu.co**) **tidak** dilewatkan ke image optimizer Vercel karena pwmu.co menolak permintaan dari server Vercel (HTTP 502). Gambar itu dimuat langsung oleh browser (`src/lib/imageHosts.ts`). Yang dioptimasi hanya file lokal dan Supabase Storage.
 - CSP masih *Report-Only* (lihat dokumen keamanan); peringatan `upgrade-insecure-requests` di konsol berasal dari situ dan tidak berpengaruh ke SEO.
 - `FAQPage` sejak 2023 hanya ditampilkan Google sebagai hasil kaya untuk situs pemerintah/kesehatan; markup tetap valid dan membantu Google memahami konten.

@@ -11,7 +11,7 @@ const contentSecurityPolicy = [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    `img-src 'self' blob: data: ${supabaseOrigin} https://images.unsplash.com`,
+    `img-src 'self' blob: data: ${supabaseOrigin} https://images.unsplash.com https://pwmu.co`,
     "font-src 'self' data: https://fonts.gstatic.com",
     `connect-src 'self' ${supabaseOrigin} ${supabaseWs}`,
     `media-src 'self' blob: ${supabaseOrigin}`,
@@ -69,13 +69,6 @@ const nextConfig: NextConfig = {
                 hostname: 'ujybcnivohugkynjatut.supabase.co',
                 port: '',
                 pathname: '/storage/v1/object/public/**',
-            },
-            {
-                // Sampul berita yang diambil dari portal PWMU Jawa Timur.
-                protocol: 'https',
-                hostname: 'pwmu.co',
-                port: '',
-                pathname: '/wp-content/uploads/**',
             },
         ],
     },
