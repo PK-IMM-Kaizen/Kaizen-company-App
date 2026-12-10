@@ -66,6 +66,9 @@ const Toast = Swal.mixin({
     }
 })
 
+// Signed links to private payment proofs expire after 1 hour (re-fetching the list renews them).
+const BUKTI_SIGNED_URL_TTL_SEC = 60 * 60
+
 export default function AdminDaftarDadPage() {
     const [registrants, setRegistrants] = useState<DadRegistrant[]>([])
     const [isLoading, setIsLoading] = useState<boolean>(true)
@@ -181,9 +184,27 @@ export default function AdminDaftarDadPage() {
             if (error) throw error
 
             if (data) {
+                // Payment proofs are private: serve them through short-lived signed URLs.
+                const buktiPaths: string[] = data
+                    .map((item: { bukti_pembayaran_path?: unknown }) => item.bukti_pembayaran_path)
+                    .filter((p: unknown): p is string => typeof p === 'string' && p !== '' && !/^https?:\/\//.test(p))
+                const signedBukti = new Map<string, string>()
+                if (buktiPaths.length > 0) {
+                    const { data: signed } = await supabase.storage
+                        .from('dad_payments')
+                        .createSignedUrls(buktiPaths, BUKTI_SIGNED_URL_TTL_SEC)
+                    for (const entry of signed || []) {
+                        if (entry.path && entry.signedUrl) signedBukti.set(entry.path, entry.signedUrl)
+                    }
+                }
+
                 const formattedData: DadRegistrant[] = data.map((item: any) => {
                     const fotoUrl = item.foto_url ? getPublicUrl('dad_photos', item.foto_url) : ''
-                    const buktiUrl = item.bukti_pembayaran_path ? getPublicUrl('dad_payments', item.bukti_pembayaran_path) : null
+                    const buktiPath: string = item.bukti_pembayaran_path || ''
+                    // Fallback to the legacy public URL keeps the page working until the bucket is made private.
+                    const buktiUrl = buktiPath
+                        ? signedBukti.get(buktiPath) || getPublicUrl('dad_payments', buktiPath)
+                        : null
 
                     return {
                         id: item.id,

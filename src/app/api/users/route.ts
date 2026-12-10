@@ -1,16 +1,33 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { createClient as createServerSupabase } from '../../../lib/supabase/server'
+import { getSupabaseAdmin } from '../../../lib/supabase/admin'
+import { verifySameOrigin } from '../../../lib/loginGuard'
+import { DASHBOARD_ROLES, normalizeRole } from '../../../lib/roles'
 
-const supabaseAdmin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-)
+const ALLOWED_ROLES = new Set<string>(DASHBOARD_ROLES)
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const NO_STORE = { 'Cache-Control': 'no-store' }
 
-const ALLOWED_ROLES = new Set(['admin', 'superadmin'])
+function jsonError(message: string, status: number) {
+    return NextResponse.json({ error: message }, { status, headers: NO_STORE })
+}
 
-async function requireSuperAdmin() {
+// Log the real error on the server; send only a generic message to the client.
+function serverError(context: string, error: unknown, publicMessage: string, status = 400) {
+    console.error(`[api/users] ${context}:`, error instanceof Error ? error.message : error)
+    return jsonError(publicMessage, status)
+}
+
+function isValidPassword(password: unknown): password is string {
+    return typeof password === 'string' && password.length >= 8 && password.length <= 72
+}
+
+async function requireSuperAdmin(request: Request, { mutation }: { mutation: boolean }) {
+    if (mutation && !verifySameOrigin(request)) {
+        return { error: jsonError('Permintaan tidak diizinkan.', 403) }
+    }
+
     const supabase = await createServerSupabase()
     const {
         data: { user },
@@ -18,135 +35,141 @@ async function requireSuperAdmin() {
     } = await supabase.auth.getUser()
 
     if (userError || !user) {
-        return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+        return { error: jsonError('Unauthorized', 401) }
     }
 
-    const { data: profile, error: profileError } = await supabaseAdmin
+    const { data: profile, error: profileError } = await getSupabaseAdmin()
         .from('profiles')
         .select('role')
         .eq('id', user.id)
         .single()
 
-    if (profileError || (profile?.role || '').trim().toLowerCase() !== 'superadmin') {
-        return { error: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
+    if (profileError || normalizeRole(profile?.role) !== 'superadmin') {
+        return { error: jsonError('Forbidden', 403) }
     }
 
     return { user }
 }
 
-export async function GET() {
-    const auth = await requireSuperAdmin()
+export async function GET(request: Request) {
+    const auth = await requireSuperAdmin(request, { mutation: false })
     if (auth.error) return auth.error
 
-    try {
-        const { data: users, error } = await supabaseAdmin
-            .from('profiles')
-            .select('*')
-            .order('email', { ascending: true })
+    const { data: users, error } = await getSupabaseAdmin()
+        .from('profiles')
+        .select('*')
+        .order('email', { ascending: true })
 
-        if (error) throw error
-        return NextResponse.json({ users })
-    } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 500 })
-    }
+    if (error) return serverError('list users', error, 'Gagal memuat data pengguna.', 500)
+    return NextResponse.json({ users }, { headers: NO_STORE })
 }
 
 export async function POST(request: Request) {
-    const auth = await requireSuperAdmin()
+    const auth = await requireSuperAdmin(request, { mutation: true })
     if (auth.error) return auth.error
 
+    let body: { email?: unknown; password?: unknown; role?: unknown }
     try {
-        const { email, password, role } = await request.json()
-        const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : ''
-        const cleanRole = typeof role === 'string' ? role.trim().toLowerCase() : 'admin'
-
-        if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-            return NextResponse.json({ error: 'Format email tidak valid' }, { status: 400 })
-        }
-        if (typeof password !== 'string' || password.length < 8) {
-            return NextResponse.json({ error: 'Kata sandi minimal 8 karakter' }, { status: 400 })
-        }
-        if (!ALLOWED_ROLES.has(cleanRole)) {
-            return NextResponse.json({ error: 'Role tidak valid' }, { status: 400 })
-        }
-
-        const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-            email: cleanEmail,
-            password,
-            email_confirm: true,
-        })
-
-        if (authError) throw authError
-
-        const { error: profileError } = await supabaseAdmin
-            .from('profiles')
-            .update({ role: cleanRole })
-            .eq('id', authData.user.id)
-
-        if (profileError) throw profileError
-
-        return NextResponse.json({ success: true, message: 'Akun berhasil dibuat!' })
-    } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 400 })
+        body = await request.json()
+    } catch {
+        return jsonError('Format data tidak valid.', 400)
     }
+
+    const cleanEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
+    const cleanRole = typeof body.role === 'string' ? body.role.trim().toLowerCase() : 'admin'
+
+    if (!cleanEmail || cleanEmail.length > 254 || !EMAIL_RE.test(cleanEmail)) {
+        return jsonError('Format email tidak valid', 400)
+    }
+    if (!isValidPassword(body.password)) {
+        return jsonError('Kata sandi harus 8-72 karakter', 400)
+    }
+    if (!ALLOWED_ROLES.has(cleanRole)) {
+        return jsonError('Role tidak valid', 400)
+    }
+
+    const admin = getSupabaseAdmin()
+    const { data: authData, error: authError } = await admin.auth.admin.createUser({
+        email: cleanEmail,
+        password: body.password,
+        email_confirm: true,
+    })
+
+    if (authError || !authData.user) {
+        return serverError('create user', authError, 'Gagal membuat akun. Pastikan email belum terdaftar.')
+    }
+
+    const { error: profileError } = await admin
+        .from('profiles')
+        .update({ role: cleanRole })
+        .eq('id', authData.user.id)
+
+    if (profileError) return serverError('set role', profileError, 'Akun dibuat, tetapi role gagal disimpan.')
+
+    return NextResponse.json({ success: true, message: 'Akun berhasil dibuat!' }, { headers: NO_STORE })
 }
 
 export async function PATCH(request: Request) {
-    const auth = await requireSuperAdmin()
+    const auth = await requireSuperAdmin(request, { mutation: true })
     if (auth.error) return auth.error
 
+    let body: { id?: unknown; role?: unknown; password?: unknown }
     try {
-        const { id, role, password } = await request.json()
-        const cleanRole = typeof role === 'string' ? role.trim().toLowerCase() : ''
-
-        if (!id || typeof id !== 'string') {
-            return NextResponse.json({ error: 'ID pengguna tidak valid' }, { status: 400 })
-        }
-        if (cleanRole && !ALLOWED_ROLES.has(cleanRole)) {
-            return NextResponse.json({ error: 'Role tidak valid' }, { status: 400 })
-        }
-
-        if (password) {
-            if (typeof password !== 'string' || password.length < 8) {
-                return NextResponse.json({ error: 'Kata sandi minimal 8 karakter' }, { status: 400 })
-            }
-            const { error: authError } = await supabaseAdmin.auth.admin.updateUserById(id, { password })
-            if (authError) throw authError
-        }
-
-        if (cleanRole) {
-            const { error: profileError } = await supabaseAdmin
-                .from('profiles')
-                .update({ role: cleanRole })
-                .eq('id', id)
-
-            if (profileError) throw profileError
-        }
-
-        return NextResponse.json({ success: true, message: 'Data akun berhasil diperbarui!' })
-    } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 400 })
+        body = await request.json()
+    } catch {
+        return jsonError('Format data tidak valid.', 400)
     }
+
+    const id = typeof body.id === 'string' ? body.id : ''
+    const cleanRole = typeof body.role === 'string' ? body.role.trim().toLowerCase() : ''
+
+    if (!UUID_RE.test(id)) {
+        return jsonError('ID pengguna tidak valid', 400)
+    }
+    if (cleanRole && !ALLOWED_ROLES.has(cleanRole)) {
+        return jsonError('Role tidak valid', 400)
+    }
+    if (cleanRole && id === auth.user.id && cleanRole !== 'superadmin') {
+        return jsonError('Tidak dapat menurunkan role akun sendiri', 400)
+    }
+
+    const admin = getSupabaseAdmin()
+
+    if (body.password) {
+        if (!isValidPassword(body.password)) {
+            return jsonError('Kata sandi harus 8-72 karakter', 400)
+        }
+        const { error: authError } = await admin.auth.admin.updateUserById(id, { password: body.password })
+        if (authError) return serverError('update password', authError, 'Gagal memperbarui kata sandi.')
+    }
+
+    if (cleanRole) {
+        const { error: profileError } = await admin
+            .from('profiles')
+            .update({ role: cleanRole })
+            .eq('id', id)
+
+        if (profileError) return serverError('update role', profileError, 'Gagal memperbarui role.')
+    }
+
+    return NextResponse.json({ success: true, message: 'Data akun berhasil diperbarui!' }, { headers: NO_STORE })
 }
 
 export async function DELETE(request: Request) {
-    const auth = await requireSuperAdmin()
+    const auth = await requireSuperAdmin(request, { mutation: true })
     if (auth.error) return auth.error
 
-    try {
-        const { searchParams } = new URL(request.url)
-        const id = searchParams.get('id')
+    const id = new URL(request.url).searchParams.get('id') || ''
 
-        if (!id) throw new Error('ID Pengguna tidak ditemukan')
-        if (id === auth.user.id) {
-            return NextResponse.json({ error: 'Tidak dapat menghapus akun sendiri' }, { status: 400 })
-        }
-
-        const { error } = await supabaseAdmin.auth.admin.deleteUser(id)
-        if (error) throw error
-
-        return NextResponse.json({ success: true, message: 'Akun berhasil dihapus!' })
-    } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 400 })
+    if (!UUID_RE.test(id)) {
+        return jsonError('ID pengguna tidak valid', 400)
     }
+    if (id === auth.user.id) {
+        return jsonError('Tidak dapat menghapus akun sendiri', 400)
+    }
+
+    const { error } = await getSupabaseAdmin().auth.admin.deleteUser(id)
+    if (error) return serverError('delete user', error, 'Gagal menghapus akun.')
+
+    return NextResponse.json({ success: true, message: 'Akun berhasil dihapus!' }, { headers: NO_STORE })
 }

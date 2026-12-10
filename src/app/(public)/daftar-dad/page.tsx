@@ -32,7 +32,7 @@ import {
     type FieldName,
     type FormValues
 } from './Form'
-import { slugify, formatTanggal } from './Format'
+import { formatTanggal } from './Format'
 
 const extOf = (file: File, fallback: string) =>
     (file.name.split('.').pop() || fallback).toLowerCase().replace(/[^a-z0-9]/g, '') || fallback
@@ -226,7 +226,8 @@ export default function DaftarDADPage() {
         let buktiName: string | null = null
 
         try {
-            const base = `${Date.now()}-${slugify(values.namaLengkap)}`
+            // Unguessable object names: registrant names must not be derivable from storage paths.
+            const base = crypto.randomUUID()
 
             const fotoFile = `${base}.${extOf(foto, 'jpg')}`
             const { error: fotoErr } = await supabase.storage.from('dad_photos').upload(fotoFile, foto)

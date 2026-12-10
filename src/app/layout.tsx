@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Poppins, Montserrat, Inter, Plus_Jakarta_Sans } from 'next/font/google'
+import { serializeJsonLd } from '../lib/jsonLd'
 import './globals.css'
 import './feed.css'
 import {
@@ -158,7 +159,7 @@ export default function RootLayout({
         <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{
-                __html: JSON.stringify(structuredData),
+                __html: serializeJsonLd(structuredData),
             }}
         />
         {children}

@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import BeritaClient, { type NewsArticle } from './BeritaClient'
 import { SITE_URL, SITE_NAME } from '../../../lib/seo'
+import { serializeJsonLd } from '../../../lib/jsonLd'
 
 export const revalidate = 300
 
@@ -74,7 +75,7 @@ export default async function BeritaPage() {
         <>
             <script
                 type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
+                dangerouslySetInnerHTML={{ __html: serializeJsonLd(collectionJsonLd) }}
             />
             <BeritaClient initialNews={initialNews} />
         </>

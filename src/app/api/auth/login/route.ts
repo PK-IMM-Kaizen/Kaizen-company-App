@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '../../../../lib/supabase/server'
+import { getSupabaseAdmin } from '../../../../lib/supabase/admin'
+import { normalizeRole } from '../../../../lib/roles'
 import {
     GUARD_COOKIE_NAME,
     LOCKOUT_DURATION_MS,
@@ -16,14 +18,14 @@ function sleepWithJitter(minMs = 350, maxMs = 550) {
     return new Promise(resolve => setTimeout(resolve, delay))
 }
 
+// Written with the service-role client so the anon role needs no INSERT grant on system_logs.
 async function writeAuthLog(
-    supabase: Awaited<ReturnType<typeof createClient>>,
     userEmail: string,
     action: 'Login Berhasil' | 'Login Gagal' | 'Login Diblokir',
     details: string
 ) {
     try {
-        await supabase.from('system_logs').insert([
+        await getSupabaseAdmin().from('system_logs').insert([
             {
                 admin_name: userEmail || 'Unknown',
                 user_email: userEmail || 'Unknown',
@@ -177,7 +179,6 @@ export async function POST(request: Request) {
         const failed = recordFailedAttempt(ip, rawEmail, cookieHeader)
 
         await writeAuthLog(
-            supabase,
             rawEmail,
             failed.locked ? 'Login Diblokir' : 'Login Gagal',
             failed.locked
@@ -223,11 +224,40 @@ export async function POST(request: Request) {
         console.error('Gagal mengambil profil:', profileError)
     }
 
-    const userRole = (profileData?.role || 'admin').trim().toLowerCase()
+    // Public sign-up is enabled on the Supabase project, so a valid password alone is not
+    // enough: only accounts with a dashboard role in public.profiles may sign in here.
+    const userRole = normalizeRole(profileData?.role)
+    if (!userRole) {
+        await supabase.auth.signOut()
+        await sleepWithJitter()
+        const failed = recordFailedAttempt(ip, rawEmail, cookieHeader)
+        await writeAuthLog(
+            rawEmail,
+            'Login Gagal',
+            `Login ditolak: akun tidak memiliki role dashboard (IP: ${ip}, UA: ${userAgent})`
+        )
+        const res = NextResponse.json(
+            {
+                error: 'Email atau kata sandi tidak valid.',
+                locked: failed.locked,
+                remainingSeconds: failed.remainingSeconds,
+                attemptsLeft: failed.attemptsLeft,
+                maxAttempts: failed.maxAttempts,
+            },
+            { status: failed.locked ? 429 : 401, headers: { 'Cache-Control': 'no-store' } }
+        )
+        res.cookies.set(GUARD_COOKIE_NAME, failed.signedCookie, {
+            httpOnly: true,
+            sameSite: 'lax',
+            secure: process.env.NODE_ENV === 'production',
+            path: '/',
+            maxAge: Math.ceil(LOCKOUT_DURATION_MS / 1000) * 2,
+        })
+        return res
+    }
 
     clearFailedAttempts(ip, rawEmail)
     await writeAuthLog(
-        supabase,
         rawEmail,
         'Login Berhasil',
         `Pengurus berhasil masuk dashboard dengan role: ${userRole} (IP: ${ip})`

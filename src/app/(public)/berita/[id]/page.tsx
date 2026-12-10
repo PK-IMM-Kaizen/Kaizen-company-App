@@ -5,6 +5,7 @@ import type { Metadata } from 'next'
 import { createClient } from '@supabase/supabase-js'
 import { ArrowLeft, Calendar, Newspaper, ExternalLink, ChevronRight, User, Image as ImageIcon, Link as LinkIcon } from 'lucide-react'
 import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from '../../../../lib/seo'
+import { serializeJsonLd } from '../../../../lib/jsonLd'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
@@ -53,11 +54,13 @@ function toIsoDate(rawDate?: string | null): string | undefined {
     return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString()
 }
 
+// Only published articles are public; drafts must not be reachable by slug or sequential id.
 const getNewsBySlug = cache(async (slug: string) => {
     const bySlug = await supabase
         .from('news')
         .select('*')
         .eq('slug', slug)
+        .eq('status', 'published')
         .maybeSingle()
 
     if (bySlug.data || !/^\d+$/.test(slug)) {
@@ -68,6 +71,7 @@ const getNewsBySlug = cache(async (slug: string) => {
         .from('news')
         .select('*')
         .eq('id', Number(slug))
+        .eq('status', 'published')
         .maybeSingle()
 })
 
@@ -272,7 +276,7 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
         <div className="w-full mk-bg-light min-h-screen font-sans selection:bg-[var(--mk-yellow)] selection:text-[var(--mk-ink)]">
             <script
                 type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+                dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
             />
 
             <div className="bg-[var(--mk-maroon-deep)] pt-28 sm:pt-36 pb-32 sm:pb-40 relative z-0 border-b-4 border-[var(--mk-yellow)] overflow-hidden">

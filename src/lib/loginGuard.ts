@@ -38,13 +38,13 @@ if (!globalForGuard.__kaizenBurstLimits) {
     globalForGuard.__kaizenBurstLimits = burstStore
 }
 
+// Never fall back to a public value (anon key) or a hard-coded string: anyone could forge the
+// guard cookie. Without a configured secret, use a random per-instance key (cookies then simply
+// stop validating across instances, which only weakens the lockout, never bypasses auth).
+const ephemeralGuardSecret = crypto.randomBytes(32).toString('hex')
+
 function getGuardSecret(): string {
-    return (
-        process.env.LOGIN_GUARD_SECRET ||
-        process.env.SUPABASE_SERVICE_ROLE_KEY ||
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-        'kaizen-login-guard-default-secret'
-    )
+    return process.env.LOGIN_GUARD_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || ephemeralGuardSecret
 }
 
 function signPayload(payload: CookieGuardPayload): string {
