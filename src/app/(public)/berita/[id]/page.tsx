@@ -59,6 +59,15 @@ function buildExcerpt(excerpt?: string | null, content?: string | null): string 
     return cleaned.slice(0, 152).replace(/\s+\S*$/, '') + '...'
 }
 
+// Ringkasan untuk berita PWMU: pakai excerpt; jika kosong, potong isi ±400 karakter.
+function buildPwmuSummary(excerpt?: string | null, content?: string | null): string {
+    const fromExcerpt = (excerpt || '').trim()
+    if (fromExcerpt) return fromExcerpt
+    const plain = (content || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+    if (plain.length <= 400) return plain
+    return plain.slice(0, 400).replace(/\s+\S*$/, '') + '…'
+}
+
 // "Tim Redaksi" bukan nama orang: atribusikan ke organisasi agar data terstruktur valid.
 function authorJsonLd(author?: string | null): Person | Organization {
     const name = (author || '').trim()
@@ -197,6 +206,11 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
         gallery: Array.isArray(rawItem.gallery) ? rawItem.gallery : []
     }
 
+    // Berita PWMU: halaman ini hanya ringkasan, isi lengkap dibaca di pwmu.co.
+    const isPwmu =
+        (rawItem.news_type || (rawItem.pwmu_url ? 'pwmu' : 'internal')) === 'pwmu' && Boolean(item.pwmuUrl)
+    const pwmuSummary = isPwmu ? buildPwmuSummary(rawItem.excerpt, rawItem.content) : ''
+
     const related = (rawRelated || []).map((r: any) => ({
         id: r.id,
         title: r.title,
@@ -307,11 +321,31 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
                         </div>
                     )}
 
-                    <div className="prose prose-sm sm:prose-base lg:prose-lg max-w-none mb-12 sm:mb-16 text-[var(--mk-ink)] leading-relaxed whitespace-pre-line font-medium selection:bg-[var(--mk-orange)] selection:text-white">
-                        <p className="leading-[1.8] sm:leading-[1.8]">{item.content}</p>
-                    </div>
+                    {isPwmu ? (
+                        <div className="mb-10 sm:mb-12">
+                            <span className="inline-block mb-4 text-[10px] sm:text-xs font-black uppercase tracking-widest text-[var(--mk-ink)] bg-[var(--mk-light)] border-2 border-[var(--mk-ink)] px-3 py-1.5 rounded-lg font-display">
+                                Ringkasan
+                            </span>
+                            <p className="text-base sm:text-lg leading-[1.8] text-[var(--mk-ink)] font-medium whitespace-pre-line">
+                                {pwmuSummary}
+                            </p>
+                            <a
+                                href={item.pwmuUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-8 w-full sm:w-auto inline-flex items-center justify-center bg-[var(--mk-orange)] text-white border-2 border-[var(--mk-ink)] px-6 sm:px-10 py-4 text-sm sm:text-base font-black tracking-widest uppercase rounded-xl shadow-[4px_4px_0_var(--mk-ink)] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all font-display"
+                            >
+                                Baca Selengkapnya di PWMU.CO
+                                <ExternalLink className="w-4 h-4 sm:w-5 sm:h-5 ml-2" />
+                            </a>
+                        </div>
+                    ) : (
+                        <div className="prose prose-sm sm:prose-base lg:prose-lg max-w-none mb-12 sm:mb-16 text-[var(--mk-ink)] leading-relaxed whitespace-pre-line font-medium selection:bg-[var(--mk-orange)] selection:text-white">
+                            <p className="leading-[1.8] sm:leading-[1.8]">{item.content}</p>
+                        </div>
+                    )}
 
-                    {item.gallery.length > 0 && (
+                    {!isPwmu && item.gallery.length > 0 && (
                         <div className="mb-12 sm:mb-16 pt-8 border-t-2 border-dashed border-[var(--mk-ink)]/30">
                             <h3 className="text-lg sm:text-xl font-black font-display text-[var(--mk-ink)] uppercase mb-6 flex items-center gap-2 tracking-tight">
                                 <ImageIcon className="w-5 h-5 text-[var(--mk-orange)]" />
@@ -333,7 +367,7 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
                         </div>
                     )}
 
-                    {item.pwmuUrl && (
+                    {item.pwmuUrl && !isPwmu && (
                         <div className="bg-[var(--mk-light)] border-2 border-[var(--mk-ink)] p-5 sm:p-8 rounded-2xl flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-6 justify-between border-dashed">
                             <div className="text-center sm:text-left">
                                 <h4 className="font-black font-display text-[var(--mk-ink)] uppercase tracking-wider text-sm sm:text-base mb-1.5">Baca di Portal Resmi</h4>

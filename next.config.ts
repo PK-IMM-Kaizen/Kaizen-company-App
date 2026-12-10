@@ -70,6 +70,13 @@ const nextConfig: NextConfig = {
                 port: '',
                 pathname: '/storage/v1/object/public/**',
             },
+            {
+                // Sampul berita yang diambil dari portal PWMU Jawa Timur.
+                protocol: 'https',
+                hostname: 'pwmu.co',
+                port: '',
+                pathname: '/wp-content/uploads/**',
+            },
         ],
     },
     async headers() {

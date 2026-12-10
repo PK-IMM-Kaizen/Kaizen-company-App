@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js'
 import { createClient as createServerSupabase } from './supabase/server'
 import { getSupabaseAdmin } from './supabase/admin'
 import { verifySameOrigin } from './loginGuard'
-import { normalizeRole } from './roles'
+import { DASHBOARD_ROLES, normalizeRole } from './roles'
 
 // Shared helpers for Route Handlers that manage accounts (server only).
 
@@ -22,7 +22,20 @@ export function serverError(context: string, error: unknown, publicMessage: stri
 
 type AuthResult = { error: NextResponse; user?: undefined } | { error?: undefined; user: User }
 
-export async function requireSuperAdmin(request: Request, { mutation }: { mutation: boolean }): Promise<AuthResult> {
+export function requireSuperAdmin(request: Request, opts: { mutation: boolean }): Promise<AuthResult> {
+    return requireRole(request, opts, role => role === 'superadmin')
+}
+
+// admin atau superadmin (akun dashboard aktif; akun yang di-ban gagal di getUser()).
+export function requireDashboardUser(request: Request, opts: { mutation: boolean }): Promise<AuthResult> {
+    return requireRole(request, opts, role => (DASHBOARD_ROLES as readonly string[]).includes(role))
+}
+
+async function requireRole(
+    request: Request,
+    { mutation }: { mutation: boolean },
+    allowed: (role: string) => boolean
+): Promise<AuthResult> {
     if (mutation && !verifySameOrigin(request)) {
         return { error: jsonError('Permintaan tidak diizinkan.', 403) }
     }
@@ -43,7 +56,7 @@ export async function requireSuperAdmin(request: Request, { mutation }: { mutati
         .eq('id', user.id)
         .single()
 
-    if (profileError || normalizeRole(profile?.role) !== 'superadmin') {
+    if (profileError || !allowed(normalizeRole(profile?.role) ?? '')) {
         return { error: jsonError('Forbidden', 403) }
     }
 

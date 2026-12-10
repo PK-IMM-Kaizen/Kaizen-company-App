@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { Search, ArrowRight, Calendar, Newspaper, Link as LinkIcon, Image as ImageIcon, User } from 'lucide-react'
+import RemoteImage from '../../../components/common/RemoteImage'
 
 const categories = ['Semua', 'Bidang HPKP', 'Bidang Kader', 'Organisasi', 'Bidang RPK']
 
@@ -115,8 +116,11 @@ export default function BeritaClient({ initialNews }: { initialNews: NewsArticle
                                 >
                                     <div className="relative aspect-[4/3] overflow-hidden bg-[var(--mk-ink)] border-b-2 border-[var(--mk-ink)]">
                                         {item.cover ? (
-                                            <img
+                                            <RemoteImage
                                                 src={item.cover}
+                                                width={800}
+                                                height={600}
+                                                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px"
                                                 alt={item.title}
                                                 className="w-full h-full object-cover transition-all duration-500 grayscale-0 lg:grayscale group-hover:grayscale-0"
                                             />

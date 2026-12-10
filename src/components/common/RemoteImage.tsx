@@ -19,6 +19,7 @@ type Props = Omit<ComponentProps<'img'>, 'src' | 'alt' | 'width' | 'height'> & {
 export default function RemoteImage({ src, alt, width, height, sizes, ...rest }: Props) {
     const canOptimize =
         src.startsWith('/') ||
+        src.startsWith('https://pwmu.co/wp-content/uploads/') ||
         (OPTIMIZABLE_PREFIX.length > '/storage/v1/object/public/'.length && src.startsWith(OPTIMIZABLE_PREFIX))
 
     if (canOptimize) {

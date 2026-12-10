@@ -287,6 +287,17 @@ export default function AdminBeritaPage() {
         return publicUrl
     }
 
+    // Halaman publik (Beranda, Berita, detail, sitemap) di-cache hingga 5 menit; minta server
+    // menyegarkannya sekarang agar perubahan langsung tampil. Gagal di sini tidak membatalkan simpan.
+    const refreshPublicNews = async () => {
+        try {
+            const res = await fetch('/api/revalidate/news', { method: 'POST' })
+            if (!res.ok) console.warn('Revalidasi halaman berita gagal:', res.status)
+        } catch (err) {
+            console.warn('Revalidasi halaman berita gagal:', err)
+        }
+    }
+
     const handleSave = async () => {
         if (!form.title.trim()) {
             Toast.fire({
@@ -336,6 +347,7 @@ export default function AdminBeritaPage() {
                 if (error) throw error
 
                 await logActivity('menerbitkan berita', `Judul: "${form.title}"`, 'news')
+                await refreshPublicNews()
 
                 Toast.fire({
                     icon: 'success',
@@ -349,6 +361,7 @@ export default function AdminBeritaPage() {
                 if (error) throw error
 
                 await logActivity('memperbarui berita', `Judul: "${form.title}"`, 'news')
+                await refreshPublicNews()
 
                 Toast.fire({
                     icon: 'success',
@@ -382,6 +395,7 @@ export default function AdminBeritaPage() {
             setDeleteId(null)
 
             await logActivity('menghapus berita', `Judul: "${targetName}"`, 'news')
+            await refreshPublicNews()
 
             Toast.fire({
                 icon: 'success',

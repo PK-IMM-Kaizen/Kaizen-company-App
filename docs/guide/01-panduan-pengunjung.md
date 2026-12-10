@@ -29,7 +29,8 @@ Beranda menampilkan:
 1. Buka menu **Berita**.
 2. Pilih **kategori** untuk menyaring, atau ketik kata kunci di kolom **Cari berita...**.
 3. Klik kartu berita untuk membaca isinya.
-4. Di halaman detail tersedia galeri foto, tautan ke **PWMU.CO** (untuk berita dari sana), dan berita terkait.
+4. Di halaman detail tersedia galeri foto dan berita terkait.
+5. Berita yang berasal dari **PWMU.CO** langsung dibuka di situs PWMU (tab baru). Jika dibuka dari tautan lain, halamannya menampilkan ringkasan dan tombol **Baca Selengkapnya di PWMU.CO**.
 
 ## 4. Profil, Bidang, Kepengurusan, Alumni
 

@@ -13,6 +13,7 @@
 | `PATCH` | `/api/users` | superadmin | ubah role dan/atau password |
 | `DELETE` | `/api/users?id=<uuid>` | superadmin | hapus akun |
 | `PATCH` | `/api/users/status` | superadmin | aktifkan / nonaktifkan akun |
+| `POST` | `/api/revalidate/news` | admin, superadmin | segarkan cache halaman publik berita |
 
 Semua respons berformat JSON dan diberi header `Cache-Control: no-store`.
 
@@ -108,6 +109,11 @@ Akun dibuat dengan email langsung terkonfirmasi. **200** `{ "success": true, "me
 - Efek nonaktif: tidak bisa login; sesi berjalan ditolak proxy; RLS menolak semua akses admin (migrasi `20261212000000_dashboard_role_respects_ban.sql`).
 
 **200** `{ "success": true, "is_active": false, "message": "Akun berhasil dinonaktifkan!" }` · **400** validasi/gagal · **401/403** seperti di atas.
+
+### 4.6 `POST /api/revalidate/news` — segarkan halaman berita
+Tanpa body. Dipanggil dashboard Berita setelah menyimpan atau menghapus berita. Menandai `/`, `/berita`, semua `/berita/[id]`, dan `/sitemap.xml` untuk dibuat ulang, sehingga perubahan langsung tampil (tanpa menunggu cache 5 menit). Wajib login sebagai admin/superadmin dan berasal dari origin yang sama.
+
+**200** `{ "revalidated": true }` · **401/403** seperti di atas.
 
 ## 5. Endpoint yang dipanggil UI tetapi belum ada
 

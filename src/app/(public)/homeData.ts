@@ -42,6 +42,9 @@ export interface News {
     category: string
     publishDate: string
     pwmuUrl: string
+    /** Berita PWMU langsung menuju artikel di pwmu.co; berita internal ke /berita/<slug>. */
+    href: string
+    isExternal: boolean
 }
 
 export interface BPH {
@@ -68,19 +71,25 @@ type NewsRow = {
     publish_date?: string | null
     created_at?: string | null
     pwmu_url?: string | null
+    news_type?: string | null
 }
 
 function toNews(row: NewsRow): News {
+    const slug = row.slug || String(row.id)
+    const pwmuUrl = row.pwmu_url || ''
+    const isPwmu = (row.news_type || (pwmuUrl ? 'pwmu' : 'internal')) === 'pwmu' && Boolean(pwmuUrl)
     const plain = (row.content || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
     return {
         id: row.id,
-        slug: row.slug || String(row.id),
+        slug,
         title: row.title || '',
         excerpt: row.excerpt || (plain ? plain.slice(0, 160) : ''),
         cover: row.cover || '',
         category: row.category || 'Organisasi',
         publishDate: row.publish_date || '',
-        pwmuUrl: row.pwmu_url || '',
+        pwmuUrl,
+        href: isPwmu ? pwmuUrl : `/berita/${slug}`,
+        isExternal: isPwmu,
     }
 }
 
@@ -90,7 +99,7 @@ export async function loadHomeData(supabase: SupabaseClient): Promise<Partial<Ho
     const [news, agendas, bph] = await Promise.all([
         supabase
             .from('news')
-            .select('id, slug, title, excerpt, content, cover, category, publish_date, created_at, pwmu_url')
+            .select('id, slug, title, excerpt, content, cover, category, publish_date, created_at, pwmu_url, news_type')
             .eq('status', 'published')
             .order('created_at', { ascending: false })
             .limit(3),
