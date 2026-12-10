@@ -22,6 +22,8 @@ FAIL | anon | register DAD pre-verified | expected denied, got rows:1
 FAIL | anon | register DAD external foto | expected denied, got rows:1
 FAIL | anon | register DAD bukti URL | expected denied, got rows:1
 PASS | anon | update news | expected blocked, got rows:0
+FAIL | anon | read agenda completion flag | expected rows>0, got err:42703
+FAIL | anon | mark agenda completed | expected blocked, got err:42703
 PASS | anon | delete dad_registrations | expected blocked, got rows:0
 PASS | anon | update site_settings | expected blocked, got rows:0
 FAIL | anon | forge system_logs | expected denied, got rows:1
@@ -44,6 +46,7 @@ FAIL | authenticated | stranger: read draft news | expected rows=0, got rows:1
 FAIL | authenticated | stranger: publish news | expected denied, got rows:1
 FAIL | authenticated | stranger: edit news | expected blocked, got rows:2
 FAIL | authenticated | stranger: delete agendas | expected blocked, got rows:1
+FAIL | authenticated | stranger: mark agenda completed | expected blocked, got err:42703
 FAIL | authenticated | stranger: verify DAD | expected blocked, got rows:1
 FAIL | authenticated | stranger: change web_settings | expected blocked, got rows:1
 FAIL | authenticated | stranger: insert setting | expected denied, got rows:1
@@ -65,6 +68,8 @@ PASS | authenticated | admin: create news | expected rows=1, got rows:1
 PASS | authenticated | admin: edit news | expected rows=1, got rows:1
 PASS | authenticated | admin: delete news | expected rows=1, got rows:1
 PASS | authenticated | admin: crud agendas | expected rows=1, got rows:1
+FAIL | authenticated | admin: mark agenda completed | expected rows=1, got err:42703
+FAIL | authenticated | admin: reopen agenda | expected rows=1, got err:42703
 PASS | authenticated | admin: crud pengurus | expected rows=1, got rows:1
 PASS | authenticated | admin: crud divisions | expected rows=1, got rows:1
 PASS | authenticated | admin: crud alumni | expected rows=1, got rows:1
@@ -93,10 +98,12 @@ FAIL | authenticated | super: escalate others | expected denied, got rows:3
 FAIL | postgres | no unconditional write policy remains on app tables | found 15
 FAIL | postgres | global storage policy dropped | found 1
 PASS | postgres | unrelated bucket policy preserved | found 1
+FAIL | postgres | agendas.is_completed boolean not null default false | found 0
 FAIL | postgres | dad_payments bucket is private | public=true
 
 ===== Applying migration =====
 -> /migrations/20261210000000_security_hardening.sql
+-> /migrations/20261211000000_agenda_completed.sql
 -> re-applying (idempotency check)
 
 ===== AFTER migration =====
@@ -123,6 +130,8 @@ PASS | anon | register DAD pre-verified | expected denied, got err:42501
 PASS | anon | register DAD external foto | expected denied, got err:42501
 PASS | anon | register DAD bukti URL | expected denied, got err:42501
 PASS | anon | update news | expected blocked, got rows:0
+PASS | anon | read agenda completion flag | expected rows>0, got rows:1
+PASS | anon | mark agenda completed | expected blocked, got rows:0
 PASS | anon | delete dad_registrations | expected blocked, got rows:0
 PASS | anon | update site_settings | expected blocked, got rows:0
 PASS | anon | forge system_logs | expected denied, got err:42501
@@ -145,6 +154,7 @@ PASS | authenticated | stranger: read draft news | expected rows=0, got rows:0
 PASS | authenticated | stranger: publish news | expected denied, got err:42501
 PASS | authenticated | stranger: edit news | expected blocked, got rows:0
 PASS | authenticated | stranger: delete agendas | expected blocked, got rows:0
+PASS | authenticated | stranger: mark agenda completed | expected blocked, got rows:0
 PASS | authenticated | stranger: verify DAD | expected blocked, got rows:0
 PASS | authenticated | stranger: change web_settings | expected blocked, got rows:0
 PASS | authenticated | stranger: insert setting | expected denied, got err:42501
@@ -166,6 +176,8 @@ PASS | authenticated | admin: create news | expected rows=1, got rows:1
 PASS | authenticated | admin: edit news | expected rows=1, got rows:1
 PASS | authenticated | admin: delete news | expected rows=1, got rows:1
 PASS | authenticated | admin: crud agendas | expected rows=1, got rows:1
+PASS | authenticated | admin: mark agenda completed | expected rows=1, got rows:1
+PASS | authenticated | admin: reopen agenda | expected rows=1, got rows:1
 PASS | authenticated | admin: crud pengurus | expected rows=1, got rows:1
 PASS | authenticated | admin: crud divisions | expected rows=1, got rows:1
 PASS | authenticated | admin: crud alumni | expected rows=1, got rows:1
@@ -194,8 +206,9 @@ PASS | authenticated | super: escalate others | expected denied, got err:42501
 PASS | postgres | no unconditional write policy remains on app tables | found 0
 PASS | postgres | global storage policy dropped | found 0
 PASS | postgres | unrelated bucket policy preserved | found 1
+PASS | postgres | agendas.is_completed boolean not null default false | found 1
 PASS | postgres | dad_payments bucket is private | public=false
 PASS | postgres | SECURITY DEFINER helpers pin search_path | dashboard_role=search_path=""; is_admin=search_path=""; is_superadmin=search_path=""
 
-BEFORE: 43 pass / 47 fail
-AFTER:  91 pass / 0 fail
+BEFORE: 43 pass / 53 fail
+AFTER:  97 pass / 0 fail

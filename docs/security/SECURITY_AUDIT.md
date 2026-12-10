@@ -76,7 +76,7 @@ Tingkat keparahan: CRITICAL / HIGH / MEDIUM / LOW / INFO. K/I/A = dampak terhada
 
 ### KZN-02 — Otorisasi bergantung pada RLS yang belum terverifikasi, sementara pendaftaran publik aktif · CRITICAL (potensial) · MASALAH KONFIGURASI + POTENSI KERENTANAN
 * **Komponen:** konfigurasi project Supabase; semua pemanggilan `supabase.from(...)` dari browser (mis. `src/app/(admin)/dashboard/daftar-dad/page.tsx:180`, `.../berita/page.tsx:335`, `.../pengaturan-web/page.tsx:169`)
-* **Bukti:** `disable_signup: false` (terkonfirmasi). Tidak ada policy di repo; `Database Design.md` §2 sendiri mencatat policy RLS "tidak ditemukan di repository". Halaman admin DAD memuat pesan "Akses ditolak oleh RLS Supabase. Tambahkan policy DELETE pada tabel", yang menunjukkan policy ditambahkan secara ad hoc.
+* **Bukti:** `disable_signup: false` (terkonfirmasi). Tidak ada policy di repo; dokumen desain database versi sebelum audit (dulu `Database Design.md` §2) sendiri mencatat policy RLS "tidak ditemukan di repository". Halaman admin DAD memuat pesan "Akses ditolak oleh RLS Supabase. Tambahkan policy DELETE pada tabel", yang menunjukkan policy ditambahkan secara ad hoc.
 * **Skenario:** penyerang memanggil `supabase.auth.signUp()` dengan anon key publik, mengonfirmasi email miliknya sendiri, lalu menjalankan `select * from dad_registrations` atau `update site_settings …` lewat REST API. Berhasil atau tidaknya bergantung pada policy yang aktif: **TIDAK DIVERIFIKASI** (pengujian di produksi dilarang oleh aturan).
 * **K/I/A:** Tinggi / Tinggi / Sedang (mis. `web_settings.globalMaintenance = true` membuat situs tidak bisa diakses)
 * **Perbaikan:** matikan pendaftaran publik (manual, tanpa dampak fitur), lalu terapkan migrasi RLS berbasis role (sudah ditulis dan diuji lokal).

@@ -7,11 +7,28 @@ import {
     CheckCircle2, RotateCcw
 } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
-import { getCompletedAgendaIds, setAgendaCompleted } from '../../../../lib/agendaStatus'
+import {
+    clearLegacyCompletedAgendaIds,
+    getLegacyCompletedAgendaIds,
+    isAgendaCompleted,
+    isMissingCompletedColumnError
+} from '../../../../lib/agendaStatus'
 import PaginationBar from '../../../../components/common/PaginationBar'
 
 type ViewMode = 'list' | 'create' | 'edit'
 type StatusFilter = 'all' | 'active' | 'completed'
+
+type AgendaRow = {
+    id: string
+    title: string
+    date: string
+    month?: string | null
+    location?: string | null
+    time?: string | null
+    image_url?: string | null
+    is_completed?: boolean
+    created_at?: string
+}
 
 export interface Agenda {
     id: string
@@ -72,8 +89,8 @@ export default function AdminAgendaPage() {
             if (error) throw error
 
             if (data) {
-                const completedSet = new Set(getCompletedAgendaIds())
-                const formattedData: Agenda[] = data.map((item: any) => ({
+                const rows = await migrateLegacyCompletedMarks(data as AgendaRow[])
+                const formattedData: Agenda[] = rows.map(item => ({
                     id: item.id,
                     title: item.title,
                     date: item.date,
@@ -81,7 +98,7 @@ export default function AdminAgendaPage() {
                     location: item.location || '',
                     time: item.time || '',
                     image_url: item.image_url || '',
-                    is_completed: completedSet.has(String(item.id)),
+                    is_completed: isAgendaCompleted(item),
                     createdAt: item.created_at
                 }))
                 setItems(formattedData)
@@ -92,6 +109,31 @@ export default function AdminAgendaPage() {
         } finally {
             setIsLoading(false)
         }
+    }
+
+    // Versi lama menyimpan tanda "selesai" di localStorage browser admin. Pindahkan tanda itu
+    // ke kolom agendas.is_completed (sekali saja), lalu hapus dari browser.
+    const migrateLegacyCompletedMarks = async <T extends { id: string | number; is_completed?: unknown }>(
+        rows: T[]
+    ): Promise<T[]> => {
+        const legacyIds = new Set(getLegacyCompletedAgendaIds())
+        if (legacyIds.size === 0) return rows
+        // Kolom belum ada (migrasi DB belum diterapkan): biarkan tanda lama, coba lagi nanti.
+        if (rows.length > 0 && !('is_completed' in rows[0])) return rows
+
+        const toMark = rows
+            .filter(r => legacyIds.has(String(r.id)) && r.is_completed !== true)
+            .map(r => r.id)
+        if (toMark.length > 0) {
+            const { error } = await supabase.from('agendas').update({ is_completed: true }).in('id', toMark)
+            if (error) {
+                console.error('Gagal memindahkan status agenda selesai:', error.message)
+                return rows
+            }
+        }
+        clearLegacyCompletedAgendaIds()
+        const marked = new Set(toMark.map(String))
+        return rows.map(r => (marked.has(String(r.id)) ? { ...r, is_completed: true } : r))
     }
 
     const filteredItems = useMemo(() => {
@@ -172,7 +214,6 @@ export default function AdminAgendaPage() {
         try {
             const { error } = await supabase.from('agendas').delete().eq('id', id)
             if (error) throw error
-            setAgendaCompleted(id, false)
             setItems(prev => prev.filter(m => m.id !== id))
             setDeleteId(null)
         } catch (error: any) {
@@ -180,14 +221,35 @@ export default function AdminAgendaPage() {
         }
     }
 
-    const handleToggleCompleted = (item: Agenda) => {
+    const handleToggleCompleted = async (item: Agenda) => {
         const nextCompleted = !item.is_completed
         setTogglingId(item.id)
-        setAgendaCompleted(item.id, nextCompleted)
-        setItems(prev =>
-            prev.map(m => (m.id === item.id ? { ...m, is_completed: nextCompleted } : m))
-        )
-        setTogglingId(null)
+        try {
+            const { data, error } = await supabase
+                .from('agendas')
+                .update({ is_completed: nextCompleted })
+                .eq('id', item.id)
+                .select('id')
+
+            if (error) {
+                if (isMissingCompletedColumnError(error)) {
+                    throw new Error('Kolom is_completed belum ada di database. Minta developer menerapkan migrasi 20261211000000_agenda_completed.sql.')
+                }
+                throw error
+            }
+            if (!data || data.length === 0) {
+                throw new Error('Perubahan ditolak oleh database (akses tidak diizinkan).')
+            }
+
+            setItems(prev =>
+                prev.map(m => (m.id === item.id ? { ...m, is_completed: nextCompleted } : m))
+            )
+        } catch (error) {
+            const message = (error as { message?: string } | null)?.message || 'Terjadi kesalahan'
+            alert(`Gagal mengubah status agenda: ${message}`)
+        } finally {
+            setTogglingId(null)
+        }
     }
 
     if (view === 'create' || view === 'edit') {

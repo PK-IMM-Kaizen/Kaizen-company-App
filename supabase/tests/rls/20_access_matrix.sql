@@ -61,6 +61,8 @@ select rlstest.t('register DAD pre-verified',  $q$insert into public.dad_registr
 select rlstest.t('register DAD external foto', $q$insert into public.dad_registrations (nama_lengkap, foto_url) values ('x','https://evil.example/p.jpg')$q$, 'denied');
 select rlstest.t('register DAD bukti URL',     $q$insert into public.dad_registrations (nama_lengkap, bukti_pembayaran_path) values ('x','https://evil.example/p.pdf')$q$, 'denied');
 select rlstest.t('update news',                $q$update public.news set title = 'hacked'$q$, 'blocked');
+select rlstest.t('read agenda completion flag', $q$select is_completed from public.agendas$q$, 'rows>0');
+select rlstest.t('mark agenda completed',      $q$update public.agendas set is_completed = true$q$, 'blocked');
 select rlstest.t('delete dad_registrations',   $q$delete from public.dad_registrations$q$, 'blocked');
 select rlstest.t('update site_settings',       $q$update public.site_settings set value = 'false' where key = 'is_dad_open'$q$, 'blocked');
 select rlstest.t('forge system_logs',          $q$insert into public.system_logs (admin_name, action) values ('Super Admin','fake')$q$, 'denied');
@@ -85,6 +87,7 @@ select rlstest.t('stranger: read draft news',        $q$select * from public.new
 select rlstest.t('stranger: publish news',           $q$insert into public.news (title, status) values ('spam','published')$q$, 'denied');
 select rlstest.t('stranger: edit news',              $q$update public.news set title = 'hacked'$q$, 'blocked');
 select rlstest.t('stranger: delete agendas',         $q$delete from public.agendas$q$, 'blocked');
+select rlstest.t('stranger: mark agenda completed',  $q$update public.agendas set is_completed = true$q$, 'blocked');
 select rlstest.t('stranger: verify DAD',             $q$update public.dad_registrations set status = 'verified'$q$, 'blocked');
 select rlstest.t('stranger: change web_settings',    $q$update public.site_settings set value = '{"globalMaintenance":true}' where key = 'web_settings'$q$, 'blocked');
 select rlstest.t('stranger: insert setting',         $q$insert into public.site_settings (key, value) values ('evil','1')$q$, 'denied');
@@ -110,6 +113,8 @@ select rlstest.t('admin: create news',             $q$insert into public.news (t
 select rlstest.t('admin: edit news',               $q$update public.news set title = 't' where slug = 'pub'$q$, 'rows=1');
 select rlstest.t('admin: delete news',             $q$delete from public.news where slug = 'draft'$q$, 'rows=1');
 select rlstest.t('admin: crud agendas',            $q$update public.agendas set title = 't'$q$, 'rows=1');
+select rlstest.t('admin: mark agenda completed',   $q$update public.agendas set is_completed = true$q$, 'rows=1');
+select rlstest.t('admin: reopen agenda',           $q$update public.agendas set is_completed = false$q$, 'rows=1');
 select rlstest.t('admin: crud pengurus',           $q$delete from public.pengurus$q$, 'rows=1');
 select rlstest.t('admin: crud divisions',          $q$update public.divisions set description = 'd'$q$, 'rows=1');
 select rlstest.t('admin: crud alumni',             $q$insert into public.alumni (name) values ('a')$q$, 'rows=1');
@@ -147,6 +152,9 @@ select case when count(*) = 0 then 'PASS' else 'FAIL' end || ' | postgres | glob
 from pg_policies where schemaname = 'storage' and policyname = 'global anon all';
 select case when count(*) = 1 then 'PASS' else 'FAIL' end || ' | postgres | unrelated bucket policy preserved | found ' || count(*)
 from pg_policies where schemaname = 'storage' and policyname = 'unrelated bucket owner read';
+select case when count(*) = 1 then 'PASS' else 'FAIL' end || ' | postgres | agendas.is_completed boolean not null default false | found ' || count(*)
+from information_schema.columns where table_schema = 'public' and table_name = 'agendas' and column_name = 'is_completed'
+  and data_type = 'boolean' and is_nullable = 'NO' and column_default = 'false';
 select case when not public then 'PASS' else 'FAIL' end || ' | postgres | dad_payments bucket is private | public=' || public
 from storage.buckets where id = 'dad_payments';
 select case when bool_and(p.proconfig @> array['search_path=""']) then 'PASS' else 'FAIL' end

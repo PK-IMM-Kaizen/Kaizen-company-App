@@ -81,7 +81,8 @@ export default function AdminAspirasiPage() {
                             year: 'numeric'
                         })
                         : '-',
-                    status: item.status || 'pending',
+                    // The public form submits 'unread'; treat it (and empty) as "Menunggu".
+                    status: !item.status || item.status === 'unread' ? 'pending' : item.status,
                     adminNote: item.admin_note || ''
                 }))
                 setAspirasiList(formattedData)

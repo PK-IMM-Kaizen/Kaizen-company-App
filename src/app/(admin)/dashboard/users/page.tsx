@@ -210,7 +210,7 @@ export default function UsersManagementPage() {
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
                                     className="w-full px-4 py-3 rounded-xl border-2 border-[var(--border-strong)] bg-[var(--background)] text-[var(--text-primary)] text-xs sm:text-sm focus:outline-none focus:border-[var(--primary)] focus:shadow-[3px_3px_0_rgba(200,16,46,0.15)] transition-all font-medium placeholder-[var(--text-muted)]"
-                                    placeholder="•••••••• (Min. 6 Karakter)"
+                                    placeholder="•••••••• (Min. 8 Karakter)"
                                 />
                             </div>
                         </div>

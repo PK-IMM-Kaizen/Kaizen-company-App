@@ -51,11 +51,11 @@ Kondisi RLS "sebelum" adalah baseline longgar yang **disimulasikan**, meniru tem
 
 | Putaran | Lulus | Gagal |
 |---|---|---|
-| Baseline simulasi (sebelum migrasi) | 43 | **47** |
-| Sesudah migrasi | **91** | **0** |
+| Baseline simulasi (sebelum migrasi) | 43 | **53** |
+| Sesudah migrasi (keamanan + `agenda_completed`) | **97** | **0** |
 | Migrasi diterapkan dua kali (idempoten) | berhasil | — |
 
-Cakupan 91 pengecekan:
+Cakupan 97 pengecekan (termasuk 6 untuk kolom `agendas.is_completed`: publik bisa baca tapi tidak bisa mengubah, admin bisa menandai selesai dan mengaktifkan kembali):
 * Pembacaan oleh anon: berita terbit vs draft, data pribadi, log, profil, dan pengaturan non-publik.
 * Percobaan mass assignment oleh anon: DAD yang sudah "terverifikasi", URL foto eksternal, aspirasi berstatus selesai, log palsu.
 * Storage oleh anon: upload ke folder atau bucket admin, serta melihat daftar, menimpa, dan menghapus bukti pembayaran.

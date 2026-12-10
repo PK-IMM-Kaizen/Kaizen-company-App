@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { createBrowserClient } from '@supabase/ssr'
-import { getCompletedAgendaIds } from '../../lib/agendaStatus'
+import { isAgendaCompleted } from '../../lib/agendaStatus'
 
 interface Agenda {
     id: string | number
@@ -13,6 +13,7 @@ interface Agenda {
     location: string
     time: string
     image_url?: string
+    is_completed?: boolean
 }
 
 interface News {
@@ -92,10 +93,9 @@ export default function HomePage() {
                         .select('*')
 
                     if (!error && data) {
-                        const completedSet = new Set(getCompletedAgendaIds())
-                        const activeAgendas = (data as Agenda[]).filter(
-                            item => !completedSet.has(String(item.id))
-                        )
+                        // Agenda selesai disembunyikan untuk semua pengunjung (kolom agendas.is_completed).
+                        // Filter di client agar tetap berfungsi sebelum kolom dibuat di database.
+                        const activeAgendas = (data as Agenda[]).filter(item => !isAgendaCompleted(item))
                         setUpcomingAgendas(activeAgendas)
                     }
                     setIsLoadingAgendas(false)
