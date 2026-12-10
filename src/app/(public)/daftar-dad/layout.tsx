@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
-import { buildMetadata } from '../../../lib/seo'
+import { buildMetadata, breadcrumbJsonLd } from '../../../lib/seo'
+import JsonLd from '../../../components/common/JsonLd'
 
 export const metadata: Metadata = buildMetadata({
     title: 'Pendaftaran Darul Arqam Dasar (DAD)',
@@ -10,5 +11,10 @@ export const metadata: Metadata = buildMetadata({
 })
 
 export default function DaftarDadLayout({ children }: { children: React.ReactNode }) {
-    return children
+    return (
+        <>
+            <JsonLd data={breadcrumbJsonLd([{ name: 'Pendaftaran DAD', path: '/daftar-dad' }])} />
+            {children}
+        </>
+    )
 }

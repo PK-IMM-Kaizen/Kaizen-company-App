@@ -2,9 +2,20 @@ import { cache } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import type { Graph, Organization, Person } from 'schema-dts'
 import { createClient } from '@supabase/supabase-js'
-import { ArrowLeft, Calendar, Newspaper, ExternalLink, ChevronRight, User, Image as ImageIcon, Link as LinkIcon } from 'lucide-react'
-import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE } from '../../../../lib/seo'
+import { Calendar, Newspaper, ExternalLink, ChevronRight, User, Image as ImageIcon, Link as LinkIcon } from 'lucide-react'
+import {
+    SITE_URL,
+    SITE_NAME,
+    DEFAULT_OG_IMAGE,
+    LOGO_URL,
+    ORGANIZATION_ID,
+    WEBSITE_ID,
+    breadcrumbList,
+    toIsoDate,
+} from '../../../../lib/seo'
 import { serializeJsonLd } from '../../../../lib/jsonLd'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
@@ -48,10 +59,13 @@ function buildExcerpt(excerpt?: string | null, content?: string | null): string 
     return cleaned.slice(0, 152).replace(/\s+\S*$/, '') + '...'
 }
 
-function toIsoDate(rawDate?: string | null): string | undefined {
-    if (!rawDate) return undefined
-    const parsed = new Date(rawDate)
-    return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString()
+// "Tim Redaksi" bukan nama orang: atribusikan ke organisasi agar data terstruktur valid.
+function authorJsonLd(author?: string | null): Person | Organization {
+    const name = (author || '').trim()
+    if (!name || /^tim redaksi$/i.test(name)) {
+        return { '@type': 'Organization', '@id': ORGANIZATION_ID, name: SITE_NAME, url: SITE_URL }
+    }
+    return { '@type': 'Person', name }
 }
 
 // Only published articles are public; drafts must not be reachable by slug or sequential id.
@@ -84,6 +98,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     if (!rawItem) {
         return {
             title: 'Berita Tidak Ditemukan',
+            alternates: { canonical: null },
             robots: {
                 index: false,
                 follow: false,
@@ -95,7 +110,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     const ogImage = resolveNewsOgImage(rawItem.cover, rawItem.gallery)
     const canonicalSlug = rawItem.slug || paramSlug
     const canonicalPath = `/berita/${canonicalSlug}`
-    const publishedIso = toIsoDate(rawItem.publish_date || rawItem.created_at)
+    const publishedIso = toIsoDate(rawItem.publish_date, rawItem.created_at)
+    const modifiedIso = toIsoDate(rawItem.updated_at, rawItem.publish_date, rawItem.created_at)
     const isPublished = !rawItem.status || rawItem.status === 'published'
 
     return {
@@ -134,7 +150,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
             ],
             type: 'article',
             publishedTime: publishedIso,
-            modifiedTime: publishedIso,
+            modifiedTime: modifiedIso,
             section: rawItem.category || 'Organisasi',
             authors: [rawItem.author || 'Tim Redaksi'],
         },
@@ -158,33 +174,16 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
 
     const { data: rawItem, error } = await getNewsBySlug(paramSlug)
 
+    // Status 404 sungguhan (bukan halaman 200 "tidak ditemukan") agar tidak dianggap soft 404.
+    if (error || !rawItem) notFound()
+
     const { data: rawRelated } = await supabase
         .from('news')
         .select('*')
         .eq('status', 'published')
-        .neq('slug', paramSlug)
+        .neq('id', rawItem.id)
         .order('id', { ascending: false })
         .limit(3)
-
-    if (error || !rawItem) {
-        return (
-            <div className="w-full mk-bg-light min-h-screen flex flex-col items-center justify-center px-4 pt-28 pb-28 font-sans">
-                <div className="bg-white border-2 border-[var(--mk-ink)] shadow-[8px_8px_0_var(--mk-ink)] rounded-3xl p-10 sm:p-14 text-center max-w-2xl w-full">
-                    <Newspaper className="w-16 h-16 mx-auto mb-6 text-[var(--mk-ink)]/20" />
-                    <h2 className="text-3xl sm:text-4xl font-black font-display text-[var(--mk-ink)] uppercase tracking-tight mb-4">Waduh!</h2>
-                    <p className="text-[var(--mk-ink)]/70 font-medium mb-8 text-sm sm:text-base">
-                        Berita yang kamu cari tidak ditemukan atau sudah ditarik dari publikasi.
-                    </p>
-                    <Link
-                        href="/berita"
-                        className="inline-flex items-center gap-2 bg-[var(--mk-yellow)] text-[var(--mk-ink)] border-2 border-[var(--mk-ink)] px-6 sm:px-8 py-3.5 text-xs sm:text-sm font-black tracking-widest uppercase rounded-xl shadow-[4px_4px_0_var(--mk-ink)] hover:translate-y-1 hover:translate-x-1 hover:shadow-none transition-all font-display"
-                    >
-                        <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" /> Kembali ke Berita
-                    </Link>
-                </div>
-            </div>
-        )
-    }
 
     const item = {
         title: rawItem.title || '',
@@ -213,62 +212,36 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
     const articleUrl = `${SITE_URL}/berita/${rawItem.slug || paramSlug}`
     const articleDescription = buildExcerpt(rawItem.excerpt, item.content)
     const articleOgImage = resolveNewsOgImage(item.cover, item.gallery)
-    const articleIsoDate = toIsoDate(item.publishDate) || item.publishDate
+    const articlePublished = toIsoDate(rawItem.publish_date, rawItem.created_at)
+    const articleModified = toIsoDate(rawItem.updated_at, rawItem.publish_date, rawItem.created_at)
 
-    const jsonLd = {
+    const jsonLd: Graph = {
         '@context': 'https://schema.org',
         '@graph': [
             {
                 '@type': 'NewsArticle',
-                headline: item.title,
+                '@id': `${articleUrl}#article`,
+                headline: item.title.slice(0, 110),
                 description: articleDescription,
                 articleSection: item.category,
                 inLanguage: 'id-ID',
                 image: [articleOgImage],
-                datePublished: articleIsoDate,
-                dateModified: articleIsoDate,
-                mainEntityOfPage: {
-                    '@type': 'WebPage',
-                    '@id': articleUrl,
-                },
-                author: [
-                    {
-                        '@type': 'Person',
-                        name: item.author,
-                    },
-                ],
+                ...(articlePublished ? { datePublished: articlePublished } : {}),
+                ...(articleModified ? { dateModified: articleModified } : {}),
+                mainEntityOfPage: { '@type': 'WebPage', '@id': articleUrl },
+                isPartOf: { '@id': WEBSITE_ID },
+                author: [authorJsonLd(rawItem.author)],
                 publisher: {
                     '@type': 'Organization',
+                    '@id': ORGANIZATION_ID,
                     name: SITE_NAME,
-                    logo: {
-                        '@type': 'ImageObject',
-                        url: `${SITE_URL}/img/logo/logo.png`,
-                    },
+                    logo: { '@type': 'ImageObject', url: LOGO_URL },
                 },
             },
-            {
-                '@type': 'BreadcrumbList',
-                itemListElement: [
-                    {
-                        '@type': 'ListItem',
-                        position: 1,
-                        name: 'Beranda',
-                        item: SITE_URL,
-                    },
-                    {
-                        '@type': 'ListItem',
-                        position: 2,
-                        name: 'Berita',
-                        item: `${SITE_URL}/berita`,
-                    },
-                    {
-                        '@type': 'ListItem',
-                        position: 3,
-                        name: item.title,
-                        item: articleUrl,
-                    },
-                ],
-            },
+            breadcrumbList([
+                { name: 'Berita', path: '/berita' },
+                { name: item.title, path: `/berita/${rawItem.slug || paramSlug}` },
+            ]),
         ],
     }
 

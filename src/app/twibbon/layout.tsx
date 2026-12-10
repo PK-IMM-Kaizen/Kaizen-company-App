@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
-import { buildMetadata } from '../../lib/seo'
+import { buildMetadata, breadcrumbJsonLd } from '../../lib/seo'
+import JsonLd from '../../components/common/JsonLd'
 import MaintenanceGuard from '../../components/common/MaintenanceGuard'
 
 export const metadata: Metadata = buildMetadata({
@@ -11,5 +12,10 @@ export const metadata: Metadata = buildMetadata({
 })
 
 export default function TwibbonLayout({ children }: { children: React.ReactNode }) {
-    return <MaintenanceGuard>{children}</MaintenanceGuard>
+    return (
+        <MaintenanceGuard>
+            <JsonLd data={breadcrumbJsonLd([{ name: 'Twibbon', path: '/twibbon' }])} />
+            {children}
+        </MaintenanceGuard>
+    )
 }

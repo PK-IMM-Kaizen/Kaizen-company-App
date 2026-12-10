@@ -21,7 +21,8 @@ docs/
 │   ├── architecture.md               arsitektur, struktur folder, alur, model keamanan
 │   ├── api-specification.md          spesifikasi /api/auth/login & /api/users
 │   ├── database-design.md            tabel, kolom, storage, hak akses RLS
-│   └── development-deployment.md     setup lokal, env, migrasi, deploy Vercel
+│   ├── development-deployment.md     setup lokal, env, migrasi, deploy Vercel
+│   └── seo.md                        SEO, data terstruktur, kecepatan, langkah Search Console
 └── security/                         ← KEAMANAN
     ├── SECURITY_AUDIT.md             hasil audit & temuan KZN-01…18
     ├── SECURITY_REMEDIATION.md       perbaikan & urutan rollout
@@ -38,6 +39,7 @@ File SQL ada di `supabase/` (migrasi, query audit, uji RLS).
 |---|---|
 | pengunjung / calon peserta DAD | [guide/01-panduan-pengunjung.md](guide/01-panduan-pengunjung.md) |
 | pengurus dengan akun Admin | [guide/02-panduan-admin.md](guide/02-panduan-admin.md) |
+| ingin website muncul di Google | [technical/seo.md](technical/seo.md) |
 | Super Admin | [guide/03-panduan-superadmin.md](guide/03-panduan-superadmin.md) + [security/SECURITY_RECOMMENDATIONS.md](security/SECURITY_RECOMMENDATIONS.md) |
 | developer baru | [technical/development-deployment.md](technical/development-deployment.md) → [technical/architecture.md](technical/architecture.md) |
 | ingin tahu fitur & kebutuhan | [product/PRD.md](product/PRD.md) → [product/SRS.md](product/SRS.md) |

@@ -126,7 +126,7 @@ export default function LoginPage() {
                 <div className="relative z-20 flex flex-col items-center justify-center my-auto py-8">
                     <div className="w-28 h-28 xl:w-36 xl:h-36 rounded-2xl bg-white/5 border-2 border-[var(--accent-light)] flex items-center justify-center p-3 xl:p-4 mb-8 shadow-[6px_6px_0_var(--mk-ink)] backdrop-blur-sm rotate-3 hover:rotate-0 transition-transform duration-300">
                         <img
-                            src="/img/logo/logo.png"
+                            src="/img/logo/logo-512.png"
                             alt="IMM Kaizen"
                             className="w-full h-full object-contain mix-blend-screen drop-shadow-[0_0_15px_rgba(245,196,0,0.4)]"
                         />
@@ -163,7 +163,7 @@ export default function LoginPage() {
                             </div>
                             <div className="w-16 h-16 rounded-xl bg-[var(--primary)]/5 border-2 border-[var(--primary)]/20 flex items-center justify-center p-2.5 shadow-[3px_3px_0_var(--border)]">
                                 <img
-                                    src="/img/logo/logo.png"
+                                    src="/img/logo/logo-512.png"
                                     alt="IMM Kaizen"
                                     className="w-full h-full object-contain"
                                 />

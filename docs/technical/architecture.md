@@ -55,7 +55,8 @@ src/
 │   ├── loginGuard.ts             # rate limit & lockout login
 │   ├── webSettings.ts            # daftar halaman + default pengaturan web
 │   ├── agendaStatus.ts           # status agenda selesai (localStorage)
-│   ├── jsonLd.ts, seo.ts, zip.ts
+│   ├── jsonLd.ts, seo.ts, zip.ts      # seo.ts: metadata + data terstruktur (lihat seo.md)
+│   ├── publicData.ts                 # ambil data publik di server untuk HTML awal
 supabase/
 ├── migrations/                   # migrasi SQL (RLS + storage)
 ├── audit/                        # query inspeksi read-only

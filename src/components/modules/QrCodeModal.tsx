@@ -99,7 +99,7 @@ export default function QrCodeModal({ isOpen, onClose }: QrCodeModalProps) {
                         level="H"
                         marginSize={2}
                         imageSettings={{
-                            src: '/img/logo/logo.png',
+                            src: '/img/logo/logo-512.png',
                             x: undefined,
                             y: undefined,
                             height: 44,

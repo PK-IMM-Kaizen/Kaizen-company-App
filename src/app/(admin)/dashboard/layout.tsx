@@ -244,7 +244,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     {!showExpandedUI ? (
                         <div className="w-8 h-8 flex items-center justify-center overflow-hidden">
                             <img
-                                src="/img/logo/logo.png"
+                                src="/img/logo/logo-512.png"
                                 alt="Logo Kaizen Mini"
                                 className="w-full h-full object-contain"
                             />

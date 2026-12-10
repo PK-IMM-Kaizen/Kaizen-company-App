@@ -11,7 +11,12 @@ import {
     SITE_DESCRIPTION,
     DEFAULT_KEYWORDS,
     DEFAULT_OG_IMAGE,
+    LOGO_URL,
+    WEBSITE_ID,
+    ORGANIZATION_ID,
+    organizationJsonLd,
 } from '../lib/seo'
+import type { Graph } from 'schema-dts'
 
 const poppins = Poppins({
     subsets: ['latin'],
@@ -22,14 +27,14 @@ const poppins = Poppins({
 
 const montserrat = Montserrat({
     subsets: ['latin'],
-    weight: ['400', '700', '800'],
+    weight: ['400', '500', '600', '700', '800', '900'],
     variable: '--font-montserrat',
     display: 'swap',
 })
 
 const inter = Inter({
     subsets: ['latin'],
-    weight: ['400', '500', '600', '700'],
+    weight: ['300', '400', '500', '600', '700'],
     variable: '--font-inter',
     display: 'swap',
 })
@@ -57,9 +62,6 @@ export const metadata: Metadata = {
         address: false,
         telephone: false,
     },
-    alternates: {
-        canonical: '/',
-    },
     verification: {
         google: 'dBYMVkOGaSpCQ4wfo-bOkVOFVNJNAAYXq2HPpECeSis',
     },
@@ -75,8 +77,8 @@ export const metadata: Metadata = {
         },
     },
     icons: {
-        icon: '/img/logo/logo.png',
-        apple: '/img/logo/logo.png',
+        icon: '/img/logo/icon-192.png',
+        apple: '/img/logo/apple-icon-180.png',
     },
     openGraph: {
         title: SITE_DEFAULT_TITLE,
@@ -100,47 +102,22 @@ export const metadata: Metadata = {
         description: SITE_DESCRIPTION,
         images: [DEFAULT_OG_IMAGE],
     },
-    other: {
-        thumbnail: 'https://pwmu.co/wp-content/uploads/2026/09/konsep-otomatis-V9a3.jpeg',
-    },
 }
 
-const structuredData = {
+const structuredData: Graph = {
     '@context': 'https://schema.org',
     '@graph': [
         {
             '@type': 'WebSite',
-            '@id': `${SITE_URL}/#website`,
+            '@id': WEBSITE_ID,
             name: SITE_NAME,
             alternateName: ['IMM Kaizen', 'IMM Komisariat Kaizen', 'PK IMM Kaizen UMSURA'],
             url: `${SITE_URL}/`,
             inLanguage: 'id-ID',
-            image: 'https://pwmu.co/wp-content/uploads/2026/09/konsep-otomatis-V9a3.jpeg',
-            publisher: {
-                '@id': `${SITE_URL}/#organization`,
-            },
+            image: LOGO_URL,
+            publisher: { '@id': ORGANIZATION_ID },
         },
-        {
-            '@type': 'Organization',
-            '@id': `${SITE_URL}/#organization`,
-            name: 'Pimpinan Komisariat IMM Kaizen UMSURA',
-            alternateName: ['PK IMM Kaizen', 'IMM Kaizen'],
-            url: SITE_URL,
-            logo: {
-                '@type': 'ImageObject',
-                url: `${SITE_URL}/img/logo/logo.png`,
-            },
-            email: 'pkimmkaizen.0@gmail.com',
-            telephone: '+6289601261250',
-            address: {
-                '@type': 'PostalAddress',
-                streetAddress: 'Universitas Muhammadiyah Surabaya, Jl. Raya Sutorejo No. 59, Dukuh Sutorejo, Kec. Mulyorejo',
-                addressLocality: 'Surabaya',
-                addressRegion: 'Jawa Timur',
-                postalCode: '60113',
-                addressCountry: 'ID',
-            },
-        },
+        organizationJsonLd,
     ],
 }
 

@@ -1,24 +1,22 @@
 import type { MetadataRoute } from 'next'
 import { createClient } from '@supabase/supabase-js'
-import { SITE_URL } from '../lib/seo'
+import { SITE_URL, toIsoDate } from '../lib/seo'
 
 export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-    const now = new Date()
-
     const staticRoutes: MetadataRoute.Sitemap = [
-        { url: `${SITE_URL}`, lastModified: now, changeFrequency: 'daily', priority: 1.0 },
-        { url: `${SITE_URL}/profil`, lastModified: now, changeFrequency: 'monthly', priority: 0.9 },
-        { url: `${SITE_URL}/berita`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
-        { url: `${SITE_URL}/bidang`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
-        { url: `${SITE_URL}/kepengurusan`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
-        { url: `${SITE_URL}/kaizen-company`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
-        { url: `${SITE_URL}/daftar-dad`, lastModified: now, changeFrequency: 'weekly', priority: 0.8 },
-        { url: `${SITE_URL}/alumni`, lastModified: now, changeFrequency: 'weekly', priority: 0.7 },
-        { url: `${SITE_URL}/kontak`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
-        { url: `${SITE_URL}/aspirasi`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
-        { url: `${SITE_URL}/twibbon`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
+        { url: `${SITE_URL}/`, changeFrequency: 'daily', priority: 1.0 },
+        { url: `${SITE_URL}/profil`, changeFrequency: 'monthly', priority: 0.9 },
+        { url: `${SITE_URL}/berita`, changeFrequency: 'daily', priority: 0.9 },
+        { url: `${SITE_URL}/bidang`, changeFrequency: 'monthly', priority: 0.8 },
+        { url: `${SITE_URL}/kepengurusan`, changeFrequency: 'monthly', priority: 0.8 },
+        { url: `${SITE_URL}/kaizen-company`, changeFrequency: 'weekly', priority: 0.8 },
+        { url: `${SITE_URL}/daftar-dad`, changeFrequency: 'weekly', priority: 0.8 },
+        { url: `${SITE_URL}/alumni`, changeFrequency: 'weekly', priority: 0.7 },
+        { url: `${SITE_URL}/kontak`, changeFrequency: 'monthly', priority: 0.7 },
+        { url: `${SITE_URL}/aspirasi`, changeFrequency: 'monthly', priority: 0.6 },
+        { url: `${SITE_URL}/twibbon`, changeFrequency: 'monthly', priority: 0.6 },
     ]
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -32,20 +30,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         const supabase = createClient(supabaseUrl, supabaseKey)
         const { data: newsItems } = await supabase
             .from('news')
-            .select('slug, publish_date, created_at')
+            .select('slug, publish_date, created_at, updated_at')
             .eq('status', 'published')
             .order('id', { ascending: false })
 
         const dynamicNewsRoutes: MetadataRoute.Sitemap = (newsItems || [])
             .filter((item) => Boolean(item.slug))
             .map((item) => {
-                const rawDate = item.publish_date || item.created_at
-                const parsedDate = rawDate ? new Date(rawDate) : now
-                const lastModified = Number.isNaN(parsedDate.getTime()) ? now : parsedDate
+                // Tanggal asli (bukan "sekarang") supaya Google mempercayai lastmod.
+                const lastModified = toIsoDate(item.updated_at, item.publish_date, item.created_at)
 
                 return {
-                    url: `${SITE_URL}/berita/${item.slug}`,
-                    lastModified,
+                    url: `${SITE_URL}/berita/${encodeURIComponent(item.slug)}`,
+                    ...(lastModified ? { lastModified } : {}),
                     changeFrequency: 'weekly' as const,
                     priority: 0.7,
                 }

@@ -1,12 +1,7 @@
-'use client'
+import Link from 'next/link'
 
-import { type Page } from '../../lib/data'
-
-interface ProfileProps {
-    onNavigate?: (page: Page) => void
-}
-
-export default function ProfilePage({ onNavigate }: ProfileProps) {
+// Server component: seluruh isi profil ikut di HTML awal (lebih mudah dibaca mesin pencari).
+export default function ProfilePage() {
     return (
         <div className="w-full mk-dark mk-bg-dark min-h-screen selection:bg-[var(--mk-yellow)] selection:text-[var(--mk-maroon-deep)] font-sans">
 
@@ -117,9 +112,9 @@ export default function ProfilePage({ onNavigate }: ProfileProps) {
                                 ))}
                             </dl>
 
-                            <button onClick={() => onNavigate?.('contact' as Page)} className="mk-btn mk-btn--primary w-full mt-6">
+                            <Link href="/kontak" className="mk-btn mk-btn--primary w-full mt-6">
                                 Hubungi Kami
-                            </button>
+                            </Link>
                         </div>
 
                         <div className="mk-paper">

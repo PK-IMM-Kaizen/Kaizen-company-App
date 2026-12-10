@@ -50,6 +50,8 @@ Menampilkan jumlah berita terbit, draft, produk aktif, total produk, pengurus, d
 
 Untuk mengubah atau menghapus, gunakan ikon di kolom **Aksi**. Berita draft **tidak bisa** diakses publik, termasuk lewat URL langsung.
 
+> 💡 **Agar berita mudah ditemukan di Google:** judul jelas 50–70 karakter, isi ringkasan, pasang gambar sampul, dan jangan ganti slug berita yang sudah terbit. Lihat [tips SEO](../technical/seo.md#4-tips-saat-menulis-berita-admin).
+
 ## 5. Agenda Kegiatan
 
 1. Tekan **Tambah Agenda**.

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
-import { buildMetadata } from '../../lib/seo'
+import { buildMetadata, breadcrumbJsonLd } from '../../lib/seo'
+import JsonLd from '../../components/common/JsonLd'
 import MaintenanceGuard from '../../components/common/MaintenanceGuard'
 
 export const metadata: Metadata = buildMetadata({
@@ -17,6 +18,7 @@ export default function KaizenCompanyLayout({
 }) {
     return (
         <MaintenanceGuard>
+            <JsonLd data={breadcrumbJsonLd([{ name: 'Kaizen Company', path: '/kaizen-company' }])} />
             <div className="min-h-screen flex flex-col bg-[#0A0A0A] text-white font-sans scroll-smooth selection:bg-[#C8102E] selection:text-white">
                 {children}
             </div>
