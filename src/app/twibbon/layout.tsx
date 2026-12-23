@@ -15,7 +15,7 @@ export default function TwibbonLayout({ children }: { children: React.ReactNode 
     return (
         <MaintenanceGuard>
             <JsonLd data={breadcrumbJsonLd([{ name: 'Twibbon', path: '/twibbon' }])} />
-            {children}
+            <div className="mk-public">{children}</div>
         </MaintenanceGuard>
     )
 }

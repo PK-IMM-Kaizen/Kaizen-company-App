@@ -204,7 +204,7 @@ export default function HomeClient({ initialData }: { initialData: Partial<HomeD
                                             alt={item.title}
                                             className="h-full w-full object-cover transition-all duration-700 grayscale-0 opacity-100 md:grayscale md:opacity-90 group-hover:scale-105 group-hover:grayscale-0 group-hover:opacity-100"
                                         />
-                                        <span className="absolute left-3 top-3 rounded border border-[var(--mk-ink)] bg-[var(--mk-yellow)] px-2.5 py-1 font-display text-[9px] font-black uppercase tracking-widest text-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] sm:text-[10px]">
+                                        <span className="absolute left-3 top-3 rounded border border-[var(--mk-ink)] bg-[var(--mk-yellow)] px-2.5 py-1 font-display text-[10px] font-black uppercase tracking-widest text-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] sm:text-[10px]">
                                             {item.category}
                                         </span>
                                     </Link>
@@ -362,7 +362,7 @@ export default function HomeClient({ initialData }: { initialData: Partial<HomeD
                                     <h4 className="relative z-10 mb-2 line-clamp-2 font-display text-base font-black uppercase leading-tight text-[var(--mk-ink)] sm:text-lg md:text-xl">
                                         {bph.name}
                                     </h4>
-                                    <span className="relative z-10 mt-auto rounded border border-[var(--mk-ink)] bg-[var(--mk-yellow)] px-2.5 py-1 font-display text-[9px] font-black uppercase tracking-widest text-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] sm:text-xs">
+                                    <span className="relative z-10 mt-auto rounded border border-[var(--mk-ink)] bg-[var(--mk-yellow)] px-2.5 py-1 font-display text-[10px] font-black uppercase tracking-widest text-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] sm:text-xs">
                                         {bph.position}
                                     </span>
                                 </div>
@@ -381,7 +381,7 @@ export default function HomeClient({ initialData }: { initialData: Partial<HomeD
 
                     <div className="relative z-10 mb-10 flex flex-col items-center text-center sm:mb-12">
                         <span className="mk-chip mb-4">Pusat Informasi</span>
-                        <h2 className="font-display text-2xl font-black uppercase tracking-tight text-[var(--mk-orange-deep)] sm:text-4xl md:text-3xl">
+                        <h2 className="font-display text-2xl font-black uppercase tracking-tight text-[var(--mk-orange-deep)] sm:text-3xl md:text-4xl">
                             Pertanyaan Seputar IMM Kaizen
                         </h2>
                     </div>

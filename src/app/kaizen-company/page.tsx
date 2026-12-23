@@ -103,7 +103,7 @@ export default function KaizenCompanyPage() {
                                 </div>
                                 <div className="flex flex-col leading-none">
                                     <span className="text-white font-black text-sm sm:text-base tracking-wide mk-heading">KAIZEN</span>
-                                    <span className="text-[var(--mk-yellow)] text-[9px] sm:text-[10px] font-bold tracking-[0.2em] uppercase mt-0.5">Company</span>
+                                    <span className="text-[var(--mk-yellow)] text-[10px] sm:text-[11px] font-bold tracking-[0.2em] uppercase mt-0.5">Company</span>
                                 </div>
                             </div>
                         </div>
@@ -133,7 +133,7 @@ export default function KaizenCompanyPage() {
                         <div className="bg-[var(--mk-yellow)] text-[var(--mk-ink)] font-black uppercase tracking-widest rounded-md border-2 border-[var(--mk-ink)] shadow-[3px_3px_0_var(--mk-ink)] mb-6 text-xs sm:text-sm px-4 py-1.5">
                             Unit Usaha Resmi Komisariat
                         </div>
-                        <h1 className="mk-display !text-white text-5xl sm:text-6xl md:text-6xl lg:text-7xl leading-[0.95] tracking-tight mb-6 drop-shadow-[0_4px_0_var(--mk-ink)]">
+                        <h1 className="mk-display !text-white text-[clamp(1.9rem,9.5vw,3rem)] sm:text-6xl lg:text-7xl leading-[0.95] tracking-tight mb-6 drop-shadow-[0_4px_0_var(--mk-ink)]">
                             KEMANDIRIAN <br />
                             EKONOMI <br className="sm:hidden" />
                             <span className="!text-[var(--mk-yellow)] inline-block mt-2 sm:mt-0">ORGANISASI</span>

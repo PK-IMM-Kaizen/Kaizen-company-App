@@ -33,7 +33,7 @@ export default function ProfilePage() {
                             <h2 className="mk-heading text-3xl md:text-4xl text-[var(--mk-yellow)] mb-6">
                                 Identitas Organisasi
                             </h2>
-                            <p className="text-white/90 leading-relaxed text-base font-medium mb-10 text-justify sm:text-left">
+                            <p className="text-white/90 leading-relaxed text-base font-medium mb-10">
                                 Pimpinan Komisariat (PK) Ikatan Mahasiswa Muhammadiyah (IMM) Kaizen adalah basis perkaderan tingkat komisariat di lingkungan Fakultas Teknik Universitas Muhammadiyah Surabaya (UMSURA). Bergerak di bawah naungan Pimpinan Cabang (PC) IMM Kota Surabaya dan Koordinator Komisariat (Koorkom) UMSURA, IMM Kaizen menjadi wadah perjuangan mahasiswa teknik dalam mengusung nilai-nilai intelektualitas, religiusitas, dan kemanusiaan.
                             </p>
 
@@ -61,8 +61,8 @@ export default function ProfilePage() {
                             </div>
                             <div className="relative z-10">
                                 <div className="mk-kicker mb-3">Official Tagline</div>
-                                <h2 className="mk-display text-[var(--mk-ink)] text-4xl md:text-5xl mb-4 leading-tight">
-                                    #1Byte<span className="text-[var(--mk-maroon)]">LebihDekat</span>
+                                <h2 className="mk-display text-[var(--mk-ink)] text-[clamp(1.875rem,9vw,2.25rem)] md:text-5xl mb-4 leading-tight">
+                                    #1Byte<wbr /><span className="text-[var(--mk-maroon)]">LebihDekat</span>
                                 </h2>
                                 <p className="text-[var(--mk-ink)] opacity-80 leading-relaxed font-medium max-w-2xl">
                                     Dalam arsitektur komputasi, <strong className="opacity-100">1 Byte</strong> adalah satuan informasi dasar. Filosofi ini melambangkan pergerakan khas kader teknik: setiap aksi kecil terukur yang dieksekusi dengan presisi akan membawa komisariat selangkah <strong className="opacity-100">Lebih Dekat</strong> dengan masyarakat.

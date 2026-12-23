@@ -129,12 +129,12 @@ export default function BeritaClient({ initialNews }: { initialNews: NewsArticle
                                             </div>
                                         )}
 
-                                        <div className="absolute top-3 left-3 bg-[var(--mk-yellow)] text-[var(--mk-ink)] border-2 border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] text-[9px] sm:text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display">
+                                        <div className="absolute top-3 left-3 bg-[var(--mk-yellow)] text-[var(--mk-ink)] border-2 border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] text-[10px] sm:text-[11px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display">
                                             {item.category}
                                         </div>
 
                                         <div
-                                            className={`absolute top-3 right-3 border-2 shadow-[2px_2px_0_currentColor] text-[9px] sm:text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display flex items-center gap-1 ${
+                                            className={`absolute top-3 right-3 border-2 shadow-[2px_2px_0_currentColor] text-[10px] sm:text-[11px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display flex items-center gap-1 ${
                                                 isExternal
                                                     ? 'bg-blue-600 text-white border-blue-900'
                                                     : 'bg-white text-[var(--mk-ink)] border-[var(--mk-ink)]'

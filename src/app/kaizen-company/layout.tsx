@@ -19,7 +19,7 @@ export default function KaizenCompanyLayout({
     return (
         <MaintenanceGuard>
             <JsonLd data={breadcrumbJsonLd([{ name: 'Kaizen Company', path: '/kaizen-company' }])} />
-            <div className="min-h-screen flex flex-col bg-[#0A0A0A] text-white font-sans scroll-smooth selection:bg-[#C8102E] selection:text-white">
+            <div className="mk-public min-h-screen flex flex-col bg-[#0A0A0A] text-white font-sans scroll-smooth selection:bg-[#C8102E] selection:text-white">
                 {children}
             </div>
         </MaintenanceGuard>

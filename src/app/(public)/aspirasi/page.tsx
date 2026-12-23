@@ -135,7 +135,7 @@ export default function AspirasiPage() {
                         <div className="hidden h-[2px] w-6 bg-[var(--mk-orange)] xs:block sm:w-10"></div>
                     </div>
 
-                    <h1 className="relative flex w-full justify-center px-2 text-4xl tracking-tight text-[var(--mk-maroon)] xs:text-5xl sm:text-6xl md:text-7xl lg:text-[5rem] mk-sticker-gradient">
+                    <h1 className="relative flex w-full justify-center px-2 text-4xl tracking-tight text-[var(--mk-maroon)] sm:text-5xl md:text-6xl lg:text-[5rem] xl:text-[5.5rem] mk-sticker-gradient">
                         <span aria-hidden="true" className="absolute text-center leading-tight text-transparent mk-sticker-stroke">Suara Mahasiswa</span>
                         <span className="relative text-center leading-tight mk-sticker-fill">Suara Mahasiswa</span>
                     </h1>
@@ -160,7 +160,7 @@ export default function AspirasiPage() {
                             <label htmlFor="nama" className="font-display text-xs font-black uppercase tracking-wider text-[var(--mk-ink)] sm:text-sm">
                                 Nama Lengkap
                             </label>
-                            <span className="w-fit rounded border border-[var(--mk-ink)] bg-[var(--mk-cream)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-[var(--mk-ink)] sm:text-[10px]">
+                            <span className="w-fit rounded border border-[var(--mk-ink)] bg-[var(--mk-cream)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[var(--mk-ink)] sm:text-[10px]">
                                 Opsional (Boleh Anonim)
                             </span>
                         </div>
@@ -239,7 +239,7 @@ export default function AspirasiPage() {
 
                         <div className="mx-auto mt-5 flex max-w-max items-center justify-center gap-2 rounded-lg border border-[var(--mk-ink)] bg-[var(--mk-cream)] px-3 py-2 sm:px-4">
                             <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--mk-orange)] sm:h-5 sm:w-5" />
-                            <p className="text-center text-[9px] font-bold uppercase tracking-wider text-[var(--mk-ink)] sm:text-[10px] md:text-[11px]">
+                            <p className="text-center text-[10px] font-bold uppercase tracking-wider text-[var(--mk-ink)] sm:text-[10px] md:text-[11px]">
                                 Suara dan identitas Anda dijaga kerahasiaannya.
                             </p>
                         </div>

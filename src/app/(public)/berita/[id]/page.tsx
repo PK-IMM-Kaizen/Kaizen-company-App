@@ -437,12 +437,12 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
                                                     <Newspaper className="w-10 h-10 text-[var(--mk-ink)]/20" />
                                                 </div>
                                             )}
-                                            <div className="absolute top-3 left-3 bg-[var(--mk-yellow)] text-[var(--mk-ink)] border-2 border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] text-[9px] sm:text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display">
+                                            <div className="absolute top-3 left-3 bg-[var(--mk-yellow)] text-[var(--mk-ink)] border-2 border-[var(--mk-ink)] shadow-[2px_2px_0_var(--mk-ink)] text-[10px] sm:text-[11px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display">
                                                 {r.category}
                                             </div>
 
                                             {isExternal && (
-                                                <div className="absolute top-3 right-3 bg-blue-600 text-white border-2 border-blue-900 shadow-[2px_2px_0_currentColor] text-[9px] sm:text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display flex items-center gap-1">
+                                                <div className="absolute top-3 right-3 bg-blue-600 text-white border-2 border-blue-900 shadow-[2px_2px_0_currentColor] text-[10px] sm:text-[11px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md font-display flex items-center gap-1">
                                                     <LinkIcon className="w-3 h-3" /> PWMU.CO
                                                 </div>
                                             )}

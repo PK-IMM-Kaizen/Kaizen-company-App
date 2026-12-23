@@ -139,7 +139,7 @@ export default function KepengurusanClient({ initialRows }: { initialRows: Pengu
                         </span>
                         <div className="w-6 sm:w-8 h-[2px] bg-[var(--mk-orange)]"></div>
                     </div>
-                    <h1 className="mk-sticker-gradient text-[var(--mk-maroon)] text-4xl sm:text-5xl md:text-7xl lg:text-8xl tracking-tight relative flex justify-center w-full">
+                    <h1 className="mk-sticker-gradient text-[var(--mk-maroon)] text-4xl sm:text-5xl md:text-6xl lg:text-[5rem] xl:text-[5.5rem] tracking-tight relative flex justify-center w-full px-2 sm:px-4">
                         <span aria-hidden="true" className="mk-sticker-stroke absolute text-transparent">Struktur Pengurus</span>
                         <span className="mk-sticker-fill relative text-center">Struktur Pengurus</span>
                     </h1>

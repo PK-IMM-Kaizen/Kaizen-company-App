@@ -427,3 +427,25 @@ a:hover > .mk-icon-badge, .group:hover .mk-icon-badge { transform: scale(1.08); 
 
 /* 10. KOMPATIBILITAS LAMA */
 .font-display { font-family: var(--font-heading); }
+
+/* 11. TIPOGRAFI HALAMAN PUBLIK
+   Hanya berlaku di dalam .mk-public (PublicShell, Kaizen Company, Twibbon, 404) sehingga dashboard admin tidak terpengaruh.
+   Satu font utama (Poppins) + satu pendamping (Montserrat), keduanya sudah dimuat lewat next/font.
+   Anton & Playfair tidak pernah dimuat, sehingga sebelumnya jatuh ke Impact/Georgia; font-sans Tailwind jatuh ke font sistem. */
+.mk-public {
+    --font-sans: var(--font-body);
+    --font-condensed: var(--font-heading);
+    --font-serif: var(--font-heading);
+    font-family: var(--font-body);
+}
+
+.mk-public .mk-display {
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 0.95;
+}
+
+.mk-public .mk-kicker { letter-spacing: 0.24em; }
+
+.mk-public :is(h1, h2, h3, h4) { text-wrap: balance; }
+.mk-public p { text-wrap: pretty; }

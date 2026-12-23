@@ -19,7 +19,7 @@ const links = [
 
 export default function NotFound() {
     return (
-        <main className="w-full mk-bg-light min-h-screen flex flex-col items-center justify-center px-4 py-28 font-sans">
+        <main className="mk-public w-full mk-bg-light min-h-screen flex flex-col items-center justify-center px-4 py-28 font-sans">
             <div className="bg-white border-2 border-[var(--mk-ink)] shadow-[8px_8px_0_var(--mk-ink)] rounded-3xl p-10 sm:p-14 text-center max-w-2xl w-full">
                 <p className="text-6xl font-black font-display text-[var(--mk-maroon)] mb-4">404</p>
                 <h1 className="text-2xl sm:text-3xl font-black font-display text-[var(--mk-ink)] uppercase tracking-tight mb-4">
