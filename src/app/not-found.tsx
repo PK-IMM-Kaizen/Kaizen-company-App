@@ -19,26 +19,45 @@ const links = [
 
 export default function NotFound() {
     return (
-        <main className="mk-public w-full mk-bg-light min-h-screen flex flex-col items-center justify-center px-4 py-28 font-sans">
-            <div className="bg-white border-2 border-[var(--mk-ink)] shadow-[8px_8px_0_var(--mk-ink)] rounded-3xl p-10 sm:p-14 text-center max-w-2xl w-full">
-                <p className="text-6xl font-black font-display text-[var(--mk-maroon)] mb-4">404</p>
-                <h1 className="text-2xl sm:text-3xl font-black font-display text-[var(--mk-ink)] uppercase tracking-tight mb-4">
-                    Halaman tidak ditemukan
-                </h1>
-                <p className="text-[var(--mk-ink)]/70 font-medium mb-8 text-sm sm:text-base">
-                    Halaman atau berita yang kamu cari tidak ada, sudah dipindahkan, atau ditarik dari publikasi.
+        <main className="mk-public mk-dark mk-bg-dark relative w-full min-h-screen overflow-hidden flex flex-col items-center justify-center px-4 py-20 sm:py-28">
+            {/* Pola hero halaman publik: pita maroon-deep melengkung + halftone + bintang brand */}
+            <div aria-hidden="true" className="mk-decor">
+                <div className="absolute inset-x-0 top-0 h-[45%] bg-[var(--mk-maroon-deep)] mk-curve-bottom border-b-4 border-[var(--mk-yellow)]"></div>
+                <div className="mk-halftone mk-halftone--bl opacity-20"></div>
+                <div className="mk-star mk-star--lg mk-star--spin -right-8 top-10 opacity-30"></div>
+                <div className="mk-star mk-star--sm -left-4 bottom-12 opacity-25"></div>
+            </div>
+
+            <div className="relative z-10 flex w-full max-w-2xl flex-col items-center text-center">
+                <div className="flex items-center gap-3 mb-4">
+                    <div className="w-6 sm:w-8 h-[2px] bg-[var(--mk-orange)]"></div>
+                    <span className="mk-chip text-xs md:text-sm">Error 404</span>
+                    <div className="w-6 sm:w-8 h-[2px] bg-[var(--mk-orange)]"></div>
+                </div>
+                <p className="mk-sticker-gradient text-[clamp(5.5rem,30vw,10rem)] tracking-tight relative flex justify-center w-full mb-8 sm:mb-10">
+                    <span aria-hidden="true" className="mk-sticker-stroke absolute text-transparent">404</span>
+                    <span className="mk-sticker-fill relative text-center">404</span>
                 </p>
-                <nav aria-label="Tautan utama" className="flex flex-wrap justify-center gap-3">
-                    {links.map(l => (
-                        <Link
-                            key={l.href}
-                            href={l.href}
-                            className="bg-[var(--mk-yellow)] text-[var(--mk-ink)] border-2 border-[var(--mk-ink)] px-5 py-2.5 text-xs font-black tracking-widest uppercase rounded-xl shadow-[3px_3px_0_var(--mk-ink)] hover:translate-y-0.5 hover:translate-x-0.5 hover:shadow-none transition-all font-display"
-                        >
-                            {l.label}
-                        </Link>
-                    ))}
-                </nav>
+
+                <div className="mk-paper w-full text-center">
+                    <h1 className="text-2xl sm:text-3xl font-black font-display text-[var(--mk-ink)] uppercase tracking-tight mb-4">
+                        Halaman tidak ditemukan
+                    </h1>
+                    <p className="text-[var(--mk-ink)]/75 font-medium mb-8 text-sm sm:text-base">
+                        Halaman atau berita yang kamu cari tidak ada, sudah dipindahkan, atau ditarik dari publikasi.
+                    </p>
+                    <nav aria-label="Tautan utama" className="flex flex-wrap justify-center gap-3">
+                        {links.map(l => (
+                            <Link
+                                key={l.href}
+                                href={l.href}
+                                className="bg-[var(--mk-yellow)] text-[var(--mk-ink)] border-2 border-[var(--mk-ink)] px-5 py-2.5 text-xs font-black tracking-widest uppercase rounded-xl shadow-[3px_3px_0_var(--mk-ink)] hover:translate-y-0.5 hover:translate-x-0.5 hover:shadow-none transition-all font-display"
+                            >
+                                {l.label}
+                            </Link>
+                        ))}
+                    </nav>
+                </div>
             </div>
         </main>
     )
