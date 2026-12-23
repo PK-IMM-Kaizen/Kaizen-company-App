@@ -172,8 +172,19 @@ export default function KaizenCompanyPage() {
                         </div>
 
                         {isLoadingProducts ? (
-                            <div className="flex justify-center items-center py-20">
-                                <div className="w-12 h-12 border-4 border-[var(--mk-ink)] border-t-[var(--mk-orange)] rounded-full animate-spin shadow-[4px_4px_0_var(--mk-yellow)]"></div>
+                            <div role="status" aria-live="polite" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 sm:gap-10 max-w-6xl mx-auto">
+                                <span className="sr-only">Memuat produk...</span>
+                                {[0, 1, 2].map(i => (
+                                    <div key={i} aria-hidden="true" className="bg-white border-4 border-[var(--mk-ink)] rounded-[var(--mk-radius-lg)] overflow-hidden shadow-[8px_8px_0_var(--mk-yellow)]">
+                                        <div className="mk-skeleton aspect-[16/11] border-b-4 border-[var(--mk-ink)]"></div>
+                                        <div className="p-6 space-y-3">
+                                            <div className="mk-skeleton h-6 w-3/4 rounded-md"></div>
+                                            <div className="mk-skeleton h-4 w-full rounded-md"></div>
+                                            <div className="mk-skeleton h-4 w-5/6 rounded-md"></div>
+                                            <div className="mk-skeleton h-11 w-full rounded-xl mt-4"></div>
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         ) : products.length === 0 ? (
                             <div className="text-center py-16 bg-white border-4 border-[var(--mk-ink)] shadow-[8px_8px_0_var(--mk-yellow)] rounded-[var(--mk-radius-lg)] max-w-3xl mx-auto p-8">
