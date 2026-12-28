@@ -37,6 +37,7 @@ echo "===== Varian produksi: site_settings.value boolean ====="
 q mb_bool -v value_type=boolean -f /h/00_fixture_prod.sql
 q mb_bool -f /h/10_helpers.sql
 echo "--- §7.3 (sebelum B), dari dokumen:"; q mb_bool -x -f /w/doc_1.sql
+q mb_bool -f /h/15_tests_before_b.sql
 echo "--- Migrasi B (run 1)"; q mb_bool -f /w/b.sql
 echo "--- Migrasi B (run 2, idempoten)"; q mb_bool -f /w/b.sql
 echo "--- §7.4 struktur (sesudah B), dari dokumen:"; q mb_bool -x -f /w/doc_2.sql
