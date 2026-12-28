@@ -84,12 +84,26 @@ export async function POST(request: Request) {
         return serverError('create user', authError, 'Gagal membuat akun. Pastikan email belum terdaftar.')
     }
 
-    const { error: profileError } = await admin
+    // upsert, not update: if no trigger created the profiles row, update would touch 0 rows silently.
+    const { data: profile, error: profileError } = await admin
         .from('profiles')
-        .update({ role: cleanRole })
-        .eq('id', authData.user.id)
+        .upsert({ id: authData.user.id, email: cleanEmail, role: cleanRole }, { onConflict: 'id' })
+        .select('role')
+        .maybeSingle()
 
-    if (profileError) return serverError('set role', profileError, 'Akun dibuat, tetapi role gagal disimpan.')
+    if (profileError || profile?.role !== cleanRole) {
+        // Undo the Auth account so no login exists without a known role; the admin can retry.
+        const { error: rollbackError } = await admin.auth.admin.deleteUser(authData.user.id)
+        if (rollbackError) console.error('[api/users] rollback create user:', rollbackError.message)
+        return serverError(
+            'set role',
+            profileError ?? new Error(`role tersimpan "${profile?.role ?? '<none>'}"`),
+            rollbackError
+                ? 'Role gagal disimpan dan akun Auth tidak bisa dibatalkan. Hapus akun ini secara manual.'
+                : 'Role gagal disimpan, akun dibatalkan. Silakan coba lagi.',
+            500
+        )
+    }
 
     return NextResponse.json({ success: true, message: 'Akun berhasil dibuat!' }, { headers: NO_STORE })
 }
@@ -129,12 +143,14 @@ export async function PATCH(request: Request) {
     }
 
     if (cleanRole) {
-        const { error: profileError } = await admin
+        const { data: updated, error: profileError } = await admin
             .from('profiles')
             .update({ role: cleanRole })
             .eq('id', id)
+            .select('id')
 
         if (profileError) return serverError('update role', profileError, 'Gagal memperbarui role.')
+        if (!updated?.length) return jsonError('Profil akun tidak ditemukan.', 404)
     }
 
     return NextResponse.json({ success: true, message: 'Data akun berhasil diperbarui!' }, { headers: NO_STORE })

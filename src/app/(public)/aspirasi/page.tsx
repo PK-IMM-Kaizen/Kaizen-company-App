@@ -46,8 +46,7 @@ export default function AspirasiPage() {
                         nama: formData.nama.trim() || 'Anonim',
                         kategori: formData.kategori,
                         pesan: formData.pesan,
-                        status: 'unread',
-                        created_at: new Date().toISOString()
+                        status: 'unread'
                     }
                 ])
 
@@ -168,6 +167,7 @@ export default function AspirasiPage() {
                             type="text"
                             id="nama"
                             name="nama"
+                            maxLength={100}
                             value={formData.nama}
                             onChange={handleChange}
                             placeholder="Samarkan atau kosongkan jika ingin anonim"
@@ -210,6 +210,7 @@ export default function AspirasiPage() {
                             id="pesan"
                             name="pesan"
                             required
+                            maxLength={2000}
                             rows={5}
                             value={formData.pesan}
                             onChange={handleChange}
