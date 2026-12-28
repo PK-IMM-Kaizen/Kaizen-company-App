@@ -57,6 +57,7 @@ src/
 │   ├── agendaStatus.ts           # status agenda selesai (localStorage)
 │   ├── jsonLd.ts, seo.ts, zip.ts      # seo.ts: metadata + data terstruktur (lihat seo.md)
 │   ├── publicData.ts                 # ambil data publik di server untuk HTML awal
+│   ├── brand.ts                      # logo loader + URL WhatsApp Channel, Instagram, email footer (satu sumber)
 supabase/
 ├── migrations/                   # migrasi SQL (RLS + storage)
 ├── audit/                        # query inspeksi read-only
@@ -153,6 +154,7 @@ Disimpan di `site_settings` (`key = 'web_settings'`, value JSON) dan dibaca seti
 ## 6. Integrasi eksternal
 - **Supabase**: database, auth, storage.
 - **WhatsApp** (`wa.me`, `chat.whatsapp.com`): pemesanan, kontak, grup peserta DAD.
+- **WhatsApp Channel**: hanya tautan keluar (belum ada publikasi otomatis; WhatsApp tidak menyediakan API resmi untuk memposting ke Channel). URL disimpan di satu tempat, `WHATSAPP_CHANNEL_URL` di `src/lib/brand.ts`, dan dipakai oleh `components/common/Footer.tsx` (ikon WhatsApp), halaman Kontak (kartu "WhatsApp Channel"), dan `components/common/WhatsAppChannelCta.tsx` (CTA di detail berita). Bila pengelolaan Channel berganti, ubah konstanta itu lalu deploy ulang.
 - **Google Maps Embed**: halaman Kontak.
 - **Google Fonts**: diimpor di `globals.css`.
 - **PWMU.CO**: sumber berita eksternal.

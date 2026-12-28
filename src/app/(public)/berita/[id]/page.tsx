@@ -3,6 +3,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import WhatsAppChannelCta from '../../../../components/common/WhatsAppChannelCta'
 import type { Graph, Organization, Person } from 'schema-dts'
 import { createClient } from '@supabase/supabase-js'
 import { Calendar, Newspaper, ExternalLink, ChevronRight, User, Image as ImageIcon, Link as LinkIcon } from 'lucide-react'
@@ -389,6 +390,8 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
                             </a>
                         </div>
                     )}
+
+                    <WhatsAppChannelCta />
                 </div>
             </article>
 

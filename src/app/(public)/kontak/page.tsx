@@ -8,6 +8,8 @@ import {
     ExternalLink
 } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
+import { FaWhatsapp } from 'react-icons/fa'
+import { WHATSAPP_CHANNEL_URL } from '../../../lib/brand'
 
 const InstagramIcon = ({ className }: { className?: string }) => (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -66,6 +68,14 @@ export default function ContactPage() {
             handle: whatsappHandle,
             desc: 'Hubungi BPH & Pengurus aktif melalui layanan WhatsApp',
             link: `https://wa.me/${whatsappHandle.replace(/[^0-9]/g, '')}`,
+        },
+        {
+            icon: <FaWhatsapp aria-hidden="true" className="w-6 h-6 text-white" />,
+            bgColor: 'bg-[#25D366]',
+            platform: 'WhatsApp Channel',
+            handle: 'IMM Kaizen',
+            desc: 'Ikuti informasi dan kegiatan IMM Kaizen terbaru',
+            link: WHATSAPP_CHANNEL_URL,
         },
         {
             icon: <Mail className="w-6 h-6 text-white" />,

@@ -107,7 +107,9 @@ Kaizen Company juga menerima pesanan layanan (pembuatan website, aplikasi, siste
 
 ## 9. Menghubungi pengurus
 
-Buka **Kontak** untuk melihat Instagram, WhatsApp, email, alamat sekretariat, dan peta lokasi.
+Buka **Kontak** untuk melihat Instagram, WhatsApp, WhatsApp Channel, email, alamat sekretariat, dan peta lokasi.
+
+Untuk mendapat kabar kegiatan terbaru, ikuti **WhatsApp Channel IMM Kaizen** lewat kartu di halaman Kontak, ikon WhatsApp di footer, atau tombol **Ikuti Channel** di akhir setiap berita. Tautan terbuka di tab baru (aplikasi WhatsApp di HP).
 
 Contoh pesan:
 ```text

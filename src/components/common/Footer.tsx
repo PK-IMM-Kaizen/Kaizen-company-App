@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import Logo from './Logo'
 import { FaInstagram, FaWhatsapp, FaEnvelope } from 'react-icons/fa'
+import { WHATSAPP_CHANNEL_URL, INSTAGRAM_URL, CONTACT_EMAIL } from '../../lib/brand'
 
 export default function Footer() {
     return (
@@ -19,15 +20,16 @@ export default function Footer() {
                         </p>
 
                         <div className="flex items-center gap-4 mt-8">
-                            <a href="#" aria-label="Instagram"
+                            <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" aria-label="Instagram IMM Kaizen"
                                className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-gray-400 transition-all duration-300 hover:bg-[#C8102E] hover:text-white hover:-translate-y-1">
                                 <FaInstagram size={18} />
                             </a>
-                            <a href="#" aria-label="WhatsApp"
+                            <a href={WHATSAPP_CHANNEL_URL} target="_blank" rel="noopener noreferrer"
+                               aria-label="Ikuti WhatsApp Channel IMM Kaizen" title="WhatsApp Channel IMM Kaizen"
                                className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-gray-400 transition-all duration-300 hover:bg-[#25D366] hover:text-white hover:-translate-y-1">
                                 <FaWhatsapp size={18} />
                             </a>
-                            <a href="#" aria-label="Email"
+                            <a href={`mailto:${CONTACT_EMAIL}`} aria-label={`Email ${CONTACT_EMAIL}`}
                                className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-gray-400 transition-all duration-300 hover:bg-[#F5C400] hover:text-gray-900 hover:-translate-y-1">
                                 <FaEnvelope size={18} />
                             </a>
