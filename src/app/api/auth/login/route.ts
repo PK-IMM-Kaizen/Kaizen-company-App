@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from '../../../../lib/supabase/admin'
 import { normalizeRole } from '../../../../lib/roles'
 import {
     GUARD_COOKIE_NAME,
-    LOCKOUT_DURATION_MS,
+    GUARD_COOKIE_OPTIONS,
     checkIpBurstRateLimit,
     clearFailedAttempts,
     getClientIp,
@@ -106,13 +106,7 @@ export async function POST(request: Request) {
             },
             { status: 400, headers: { 'Cache-Control': 'no-store' } }
         )
-        res.cookies.set(GUARD_COOKIE_NAME, failed.signedCookie, {
-            httpOnly: true,
-            sameSite: 'lax',
-            secure: process.env.NODE_ENV === 'production',
-            path: '/',
-            maxAge: Math.ceil(LOCKOUT_DURATION_MS / 1000) * 2,
-        })
+        res.cookies.set(GUARD_COOKIE_NAME, failed.signedCookie, GUARD_COOKIE_OPTIONS)
         return res
     }
 
@@ -157,13 +151,7 @@ export async function POST(request: Request) {
                 },
             }
         )
-        res.cookies.set(GUARD_COOKIE_NAME, failed.signedCookie, {
-            httpOnly: true,
-            sameSite: 'lax',
-            secure: process.env.NODE_ENV === 'production',
-            path: '/',
-            maxAge: Math.ceil(LOCKOUT_DURATION_MS / 1000) * 2,
-        })
+        res.cookies.set(GUARD_COOKIE_NAME, failed.signedCookie, GUARD_COOKIE_OPTIONS)
         return res
     }
 
@@ -204,13 +192,7 @@ export async function POST(request: Request) {
                 },
             }
         )
-        res.cookies.set(GUARD_COOKIE_NAME, failed.signedCookie, {
-            httpOnly: true,
-            sameSite: 'lax',
-            secure: process.env.NODE_ENV === 'production',
-            path: '/',
-            maxAge: Math.ceil(LOCKOUT_DURATION_MS / 1000) * 2,
-        })
+        res.cookies.set(GUARD_COOKIE_NAME, failed.signedCookie, GUARD_COOKIE_OPTIONS)
         return res
     }
 
@@ -246,13 +228,7 @@ export async function POST(request: Request) {
             },
             { status: failed.locked ? 429 : 401, headers: { 'Cache-Control': 'no-store' } }
         )
-        res.cookies.set(GUARD_COOKIE_NAME, failed.signedCookie, {
-            httpOnly: true,
-            sameSite: 'lax',
-            secure: process.env.NODE_ENV === 'production',
-            path: '/',
-            maxAge: Math.ceil(LOCKOUT_DURATION_MS / 1000) * 2,
-        })
+        res.cookies.set(GUARD_COOKIE_NAME, failed.signedCookie, GUARD_COOKIE_OPTIONS)
         return res
     }
 

@@ -6,6 +6,15 @@ export const RATE_LIMIT_WINDOW_MS = 60 * 1000
 export const MAX_REQUESTS_PER_MINUTE = 12
 export const GUARD_COOKIE_NAME = 'kaizen_login_guard'
 
+// One place for the guard cookie options, so every failed-login branch sets the same cookie.
+export const GUARD_COOKIE_OPTIONS = {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: Math.ceil(LOCKOUT_DURATION_MS / 1000) * 2,
+}
+
 type AttemptRecord = {
     count: number
     lockedUntil: number
@@ -47,15 +56,18 @@ function getGuardSecret(): string {
     return process.env.LOGIN_GUARD_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || ephemeralGuardSecret
 }
 
-function signPayload(payload: CookieGuardPayload): string {
+// HMAC-signed, expiring JSON token ("<base64url payload>.<base64url sig>"). Used for the login
+// guard cookie and the DAD registration ticket. The payload is readable, never put secrets in it.
+export function signToken(payload: { exp: number; [key: string]: unknown }): string {
     const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
     const sig = crypto.createHmac('sha256', getGuardSecret()).update(encoded).digest('base64url')
     return `${encoded}.${sig}`
 }
 
-function verifyPayload(rawCookie?: string | null): CookieGuardPayload | null {
-    if (!rawCookie) return null
-    const parts = rawCookie.split('.')
+// Returns the payload only when the signature matches and exp has not passed.
+export function verifyToken(raw?: string | null): Record<string, unknown> | null {
+    if (!raw) return null
+    const parts = raw.split('.')
     if (parts.length !== 2) return null
     const [encoded, sig] = parts
     if (!encoded || !sig) return null
@@ -68,17 +80,24 @@ function verifyPayload(rawCookie?: string | null): CookieGuardPayload | null {
     }
 
     try {
-        const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as CookieGuardPayload
-        if (typeof parsed.c !== 'number' || typeof parsed.l !== 'number' || typeof parsed.exp !== 'number') {
+        const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'))
+        if (!parsed || typeof parsed !== 'object' || typeof parsed.exp !== 'number' || Date.now() > parsed.exp) {
             return null
         }
-        if (Date.now() > parsed.exp) {
-            return null
-        }
-        return parsed
+        return parsed as Record<string, unknown>
     } catch {
         return null
     }
+}
+
+function signPayload(payload: CookieGuardPayload): string {
+    return signToken(payload)
+}
+
+function verifyPayload(rawCookie?: string | null): CookieGuardPayload | null {
+    const parsed = verifyToken(rawCookie)
+    if (!parsed || typeof parsed.c !== 'number' || typeof parsed.l !== 'number') return null
+    return parsed as CookieGuardPayload
 }
 
 export function extractCookieValue(cookieHeader: string | null | undefined, name: string): string | null {
@@ -95,6 +114,9 @@ export function extractCookieValue(cookieHeader: string | null | undefined, name
     return null
 }
 
+// On Vercel, x-forwarded-for and x-real-ip are set by the platform and a client-sent value is
+// overwritten, so the first entry is the real client IP. shortcut: behind another proxy that
+// appends instead of overwriting, these headers are spoofable; trust only that proxy's header then.
 export function getClientIp(request: Request): string {
     const xff = request.headers.get('x-forwarded-for')
     if (xff) {
@@ -146,22 +168,27 @@ function cleanupExpiredStores(now: number) {
     }
 }
 
-export function checkIpBurstRateLimit(ip: string): { allowed: boolean; retryAfterSec: number } {
+// shortcut: counters live in this server instance's memory, so with several Vercel instances
+// the real limit is (limit x instances); move to a shared store (DB / KV) if abuse gets past it.
+export function checkIpBurstRateLimit(
+    ip: string,
+    { scope = 'burst', max = MAX_REQUESTS_PER_MINUTE, windowMs = RATE_LIMIT_WINDOW_MS } = {}
+): { allowed: boolean; retryAfterSec: number } {
     const now = Date.now()
     cleanupExpiredStores(now)
 
-    const key = `burst:${ip}`
+    const key = `${scope}:${ip}`
     const existing = burstStore.get(key)
 
     if (!existing || now > existing.resetAt) {
-        burstStore.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS })
+        burstStore.set(key, { count: 1, resetAt: now + windowMs })
         return { allowed: true, retryAfterSec: 0 }
     }
 
     existing.count += 1
     burstStore.set(key, existing)
 
-    if (existing.count > MAX_REQUESTS_PER_MINUTE) {
+    if (existing.count > max) {
         const retryAfterSec = Math.max(1, Math.ceil((existing.resetAt - now) / 1000))
         return { allowed: false, retryAfterSec }
     }
