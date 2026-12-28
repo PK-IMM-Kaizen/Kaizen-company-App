@@ -5,6 +5,10 @@
 create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;
+-- Login roles Supabase: Auth (GoTrue) dan PostgREST. Dipakai test guard role profiles.
+create role supabase_auth_admin nologin;
+create role authenticator nologin;
+grant service_role, anon, authenticated to authenticator;
 
 create schema auth;
 create table auth.users (id uuid primary key, email text, banned_until timestamptz);
@@ -13,6 +17,8 @@ create function auth.uid() returns uuid language sql stable as $$
 $$;
 grant usage on schema auth to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
+grant usage on schema auth to supabase_auth_admin;
+grant insert, select on auth.users to supabase_auth_admin;
 
 create schema storage;
 create table storage.buckets (

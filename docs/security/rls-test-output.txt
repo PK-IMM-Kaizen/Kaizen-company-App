@@ -1,4 +1,5 @@
 ===== BEFORE migration (simulated insecure baseline) =====
+psql:/tests/20_access_matrix.sql:166: NOTICE:  trigger "sim_on_auth_user_created" for relation "auth.users" does not exist, skipping
 {"role":"anon"}
 PASS | anon | read published news | expected rows>0, got rows:1
 FAIL | anon | read draft news | expected rows=0, got rows:1
@@ -17,7 +18,7 @@ FAIL | anon | read profiles | expected rows=0, got rows:4
 PASS | anon | submit aspiration | expected rows=1, got rows:1
 FAIL | anon | submit aspiration as resolved | expected denied, got rows:1
 FAIL | anon | submit aspiration w/ admin_note | expected denied, got rows:1
-PASS | anon | register DAD | expected rows=1, got rows:1
+FAIL | anon | register DAD directly | expected denied, got rows:1
 FAIL | anon | register DAD pre-verified | expected denied, got err:42703
 FAIL | anon | register DAD external foto | expected denied, got rows:1
 FAIL | anon | register DAD bukti URL | expected denied, got rows:1
@@ -27,8 +28,12 @@ FAIL | anon | mark agenda completed | expected blocked, got err:42703
 PASS | anon | delete dad_registrations | expected blocked, got rows:0
 PASS | anon | update site_settings | expected blocked, got rows:0
 FAIL | anon | forge system_logs | expected denied, got rows:1
-PASS | anon | storage: upload DAD proof | expected rows=1, got rows:1
-PASS | anon | storage: upload DAD photo | expected rows=1, got rows:1
+FAIL | anon | storage: upload DAD proof | expected denied, got rows:1
+FAIL | anon | storage: upload DAD photo | expected denied, got rows:1
+PASS | anon | storage: read DAD photos | expected rows=0, got rows:0
+FAIL | anon | aspiration over 2000 chars | expected denied, got rows:1
+FAIL | anon | aspiration empty message | expected denied, got rows:1
+FAIL | anon | aspiration name over 100 | expected denied, got rows:1
 FAIL | anon | storage: upload into folder | expected denied, got rows:1
 FAIL | anon | storage: upload news image | expected denied, got rows:1
 FAIL | anon | storage: list payment proofs | expected rows=0, got rows:1
@@ -101,19 +106,57 @@ PASS | authenticated | super: read DAD | expected rows>0, got rows:1
 PASS | authenticated | super: save web_settings | expected rows>0, got rows:2
 PASS | authenticated | super: edit organization | expected rows=1, got rows:1
 FAIL | authenticated | super: escalate others | expected denied, got rows:4
+
+FAIL | supabase_auth_admin | self sign-up gets no dashboard role (trigger tried admin) | role=admin
+{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated"}
+FAIL | authenticated | signup: read DAD PII | expected rows=0, got rows:1
+FAIL | authenticated | signup: read aspirations | expected rows=0, got rows:1
+FAIL | authenticated | signup: publish news | expected denied, got rows:1
+{"role":"service_role"}
+PASS | service_role | service_role: upsert profile keeps role | expected rows=1, got rows:1
+PASS | service_role | service_role: update role | expected rows=1, got rows:1
+
+{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated"}
+FAIL | authenticated | signup: escalate own role | expected denied, got rows:1
+
+{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}
+FAIL | authenticated | restricted admin: read DAD PII | expected rows=0, got rows:1
+FAIL | authenticated | restricted admin: read proofs | expected rows=0, got rows:1
+FAIL | authenticated | restricted admin: delete DAD | expected blocked, got rows:1
+FAIL | authenticated | restricted admin: toggle DAD | expected blocked, got rows:1
+PASS | authenticated | restricted admin: read aspirations | expected rows>0, got rows:1
+{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}
+PASS | authenticated | super: read DAD while admin restricted | expected rows>0, got rows:1
 FAIL | postgres | no unconditional write policy remains on app tables | found 15
 FAIL | postgres | global storage policy dropped | found 1
 PASS | postgres | unrelated bucket policy preserved | found 1
 FAIL | postgres | agendas.is_completed boolean not null default false | found 0
 FAIL | postgres | dad_payments bucket is private | public=true
+FAIL | postgres | dad_photos bucket is private | public=true
+FAIL | postgres | profiles role guard trigger present | found 0
+FAIL | postgres | profiles.role has no default | default='admin'::text
+FAIL | postgres | no anon/authenticated INSERT grant on dad_registrations | found 2
 
 ===== Applying migration =====
 -> /migrations/20261210000000_security_hardening.sql
 -> /migrations/20261211000000_agenda_completed.sql
 -> /migrations/20261212000000_dashboard_role_respects_ban.sql
+-> /migrations/20261228000000_profile_role_guard.sql
+psql:/migrations/20261228000000_profile_role_guard.sql:66: NOTICE:  trigger "guard_profile_role" for relation "public.profiles" does not exist, skipping
+-> /migrations/20261228000100_dad_server_registration.sql
+psql:/migrations/20261228000100_dad_server_registration.sql:84: NOTICE:  policy "dad buckets: admin read" for relation "storage.objects" does not exist, skipping
+psql:/migrations/20261228000100_dad_server_registration.sql:85: NOTICE:  policy "dad buckets: admin delete" for relation "storage.objects" does not exist, skipping
 -> re-applying (idempotency check)
+psql:/migrations/20261210000000_security_hardening.sql:35: NOTICE:  column "status" of relation "dad_registrations" already exists, skipping
+psql:/migrations/20261210000000_security_hardening.sql:86: NOTICE:  schema "private" already exists, skipping
+psql:/migrations/20261211000000_agenda_completed.sql:11: NOTICE:  column "is_completed" of relation "agendas" already exists, skipping
+psql:/migrations/20261228000100_dad_server_registration.sql:50: NOTICE:  relation "dad_registrations_bukti_path_key" already exists, skipping
+psql:/migrations/20261228000100_dad_server_registration.sql:84: NOTICE:  policy "dad buckets: admin read" for relation "storage.objects" does not exist, skipping
+psql:/migrations/20261228000100_dad_server_registration.sql:85: NOTICE:  policy "dad buckets: admin delete" for relation "storage.objects" does not exist, skipping
 
 ===== AFTER migration =====
+psql:/tests/20_access_matrix.sql:8: NOTICE:  schema "rlstest" already exists, skipping
+psql:/tests/20_access_matrix.sql:166: NOTICE:  trigger "sim_on_auth_user_created" for relation "auth.users" does not exist, skipping
 {"role":"anon"}
 PASS | anon | read published news | expected rows>0, got rows:1
 PASS | anon | read draft news | expected rows=0, got rows:0
@@ -132,7 +175,7 @@ PASS | anon | read profiles | expected rows=0, got rows:0
 PASS | anon | submit aspiration | expected rows=1, got rows:1
 PASS | anon | submit aspiration as resolved | expected denied, got err:42501
 PASS | anon | submit aspiration w/ admin_note | expected denied, got err:42501
-PASS | anon | register DAD | expected rows=1, got rows:1
+PASS | anon | register DAD directly | expected denied, got err:42501
 PASS | anon | register DAD pre-verified | expected denied, got err:42501
 PASS | anon | register DAD external foto | expected denied, got err:42501
 PASS | anon | register DAD bukti URL | expected denied, got err:42501
@@ -142,8 +185,12 @@ PASS | anon | mark agenda completed | expected blocked, got rows:0
 PASS | anon | delete dad_registrations | expected blocked, got rows:0
 PASS | anon | update site_settings | expected blocked, got rows:0
 PASS | anon | forge system_logs | expected denied, got err:42501
-PASS | anon | storage: upload DAD proof | expected rows=1, got rows:1
-PASS | anon | storage: upload DAD photo | expected rows=1, got rows:1
+PASS | anon | storage: upload DAD proof | expected denied, got err:42501
+PASS | anon | storage: upload DAD photo | expected denied, got err:42501
+PASS | anon | storage: read DAD photos | expected rows=0, got rows:0
+PASS | anon | aspiration over 2000 chars | expected denied, got err:42501
+PASS | anon | aspiration empty message | expected denied, got err:42501
+PASS | anon | aspiration name over 100 | expected denied, got err:42501
 PASS | anon | storage: upload into folder | expected denied, got err:42501
 PASS | anon | storage: upload news image | expected denied, got err:42501
 PASS | anon | storage: list payment proofs | expected rows=0, got rows:0
@@ -216,12 +263,37 @@ PASS | authenticated | super: read DAD | expected rows>0, got rows:1
 PASS | authenticated | super: save web_settings | expected rows>0, got rows:2
 PASS | authenticated | super: edit organization | expected rows=1, got rows:1
 PASS | authenticated | super: escalate others | expected denied, got err:42501
+
+PASS | supabase_auth_admin | self sign-up gets no dashboard role (trigger tried admin) | role=<null>
+{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated"}
+PASS | authenticated | signup: read DAD PII | expected rows=0, got rows:0
+PASS | authenticated | signup: read aspirations | expected rows=0, got rows:0
+PASS | authenticated | signup: publish news | expected denied, got err:42501
+{"role":"service_role"}
+PASS | service_role | service_role: upsert profile keeps role | expected rows=1, got rows:1
+PASS | service_role | service_role: update role | expected rows=1, got rows:1
+
+{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated"}
+PASS | authenticated | signup: escalate own role | expected denied, got err:42501
+
+{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}
+PASS | authenticated | restricted admin: read DAD PII | expected rows=0, got rows:0
+PASS | authenticated | restricted admin: read proofs | expected rows=0, got rows:0
+PASS | authenticated | restricted admin: delete DAD | expected blocked, got rows:0
+PASS | authenticated | restricted admin: toggle DAD | expected blocked, got rows:0
+PASS | authenticated | restricted admin: read aspirations | expected rows>0, got rows:1
+{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}
+PASS | authenticated | super: read DAD while admin restricted | expected rows>0, got rows:1
 PASS | postgres | no unconditional write policy remains on app tables | found 0
 PASS | postgres | global storage policy dropped | found 0
 PASS | postgres | unrelated bucket policy preserved | found 1
 PASS | postgres | agendas.is_completed boolean not null default false | found 1
 PASS | postgres | dad_payments bucket is private | public=false
-PASS | postgres | SECURITY DEFINER helpers pin search_path | is_admin=search_path=""; is_superadmin=search_path=""; dashboard_role=search_path=""
+PASS | postgres | dad_photos bucket is private | public=false
+PASS | postgres | profiles role guard trigger present | found 1
+PASS | postgres | profiles.role has no default | default=<none>
+PASS | postgres | no anon/authenticated INSERT grant on dad_registrations | found 0
+PASS | postgres | SECURITY DEFINER helpers pin search_path | is_admin=search_path=""; is_superadmin=search_path=""; dashboard_role=search_path=""; guard_profile_role=search_path=""; can_manage_dad=search_path=""
 
-BEFORE: 42 pass / 59 fail
-AFTER:  102 pass / 0 fail
+BEFORE: 44 pass / 78 fail
+AFTER:  123 pass / 0 fail
