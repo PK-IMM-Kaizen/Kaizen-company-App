@@ -46,6 +46,7 @@ Buat secret acak: `node -e "console.log(require('crypto').randomBytes(32).toStri
 | `npm run start` | jalankan hasil build |
 | `npm run lint` | ESLint |
 | `npx tsc --noEmit` | cek tipe TypeScript |
+| `npm test` | unit test (`tests/*.test.mjs`, Node test runner, tanpa dependency) |
 | `bash supabase/tests/rls/run.sh` | uji RLS di Postgres lokal (Docker) |
 
 Catatan: Next.js di repo ini versi 16 dan punya perubahan dari versi sebelumnya (mis. `middleware` → `proxy`). Baca panduan di `node_modules/next/dist/docs/` sebelum mengubah konvensi framework (lihat `AGENTS.md`).
@@ -56,6 +57,9 @@ Catatan: Next.js di repo ini versi 16 dan punya perubahan dari versi sebelumnya 
   - `20261210000000_security_hardening.sql`: RLS + storage (ikuti urutan rollout keamanan).
   - `20261211000000_agenda_completed.sql`: menambah kolom `agendas.is_completed` (aman, tidak mengubah data lama; jalankan sebelum/bersamaan dengan deploy fitur agenda selesai).
   - `20261212000000_dashboard_role_respects_ban.sql`: akun yang dinonaktifkan langsung kehilangan akses di RLS. **Wajib setelah** migrasi keamanan (memakai fungsi `private.dashboard_role`).
+  - `20261228000000_profile_role_guard.sql`: akun yang mendaftar sendiri tidak bisa mendapat role dashboard; batas panjang aspirasi; default `aspirations.created_at`. **Wajib sebelum** deploy kode baru (form aspirasi baru tidak lagi mengirim `created_at`). Aman bagi kode lama.
+  - `20261228000100_dad_server_registration.sql`: pendaftaran DAD hanya lewat server, `dad_photos` private, data DAD mengikuti "Akses Role Admin". **Hanya setelah** kode `/api/dad/register` ter-deploy.
+  - Urutan produksi: migrasi `20261228000000` → deploy kode → migrasi `20261228000100`.
 - Sebelum menerapkan migrasi keamanan, jalankan `supabase/audit/01_inspect_current_security.sql` (read-only) dan simpan hasilnya untuk rollback.
 - Urutan lengkap: [SECURITY_REMEDIATION §5](../security/SECURITY_REMEDIATION.md#5-urutan-rollout-wajib).
 - Setiap tabel atau bucket baru: aktifkan RLS di migrasi yang sama dan tambahkan pengujian ke `supabase/tests/rls/20_access_matrix.sql`.
@@ -74,6 +78,7 @@ Domain gambar Supabase di `next.config.ts` (`images.remotePatterns`, CSP) masih 
 
 ## 7. Checklist sebelum rilis
 - [ ] `npx tsc --noEmit` lulus
+- [ ] `npm test` lulus
 - [ ] `npm run build` lulus
 - [ ] `npm audit` tidak ada high/critical
 - [ ] Jika ada perubahan SQL: `bash supabase/tests/rls/run.sh` 0 gagal, sudah diuji di staging

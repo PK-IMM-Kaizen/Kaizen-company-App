@@ -29,10 +29,12 @@ Relasi antar-tabel konten tidak memakai foreign key; `pengurus.division` dicocok
 |---|---|---|
 | `id` | uuid, PK | = `auth.users.id` |
 | `email` | text | |
-| `role` | text | `admin` / `superadmin` (dinormalisasi lowercase + trim) |
+| `role` | text, boleh null, tanpa default (setelah migrasi `20261228000000`) | `admin` / `superadmin` (dinormalisasi lowercase + trim). Null = tanpa akses dashboard |
 | `is_active` | boolean | salinan status aktif untuk tampilan. Sumber kebenaran: ban di `auth.users.banned_until` (diatur `PATCH /api/users/status`) |
 
-Baris dibuat otomatis saat akun Auth dibuat (diduga lewat trigger — konfirmasi dengan query audit 6), lalu role di-update oleh `/api/users`.
+Definisi tabel dan trigger pembuat profil **tidak ada di repo** dan belum diverifikasi di produksi (cek dengan `supabase/audit/03_role_escalation_check.sql`). `/api/users` membuat atau memperbarui baris lewat `upsert` dan memeriksa role yang tersimpan.
+
+**Guard role** (`private.guard_profile_role`, migrasi `20261228000000`): role hanya bisa diisi service role (`/api/users`) atau owner database (SQL Editor). Dari jalur lain, termasuk trigger pendaftaran yang dijalankan Supabase Auth, role baru dipaksa null. Pendaftaran publik jadi tidak bisa menghasilkan admin, apa pun default atau isi trigger di produksi.
 
 ### 3.2 `news` — berita
 | Kolom | Tipe | Keterangan |
@@ -89,8 +91,8 @@ Baris dibuat otomatis saat akun Auth dibuat (diduga lewat trigger — konfirmasi
 | `id` | uuid | |
 | `nama_lengkap`, `nomor_hp`, `nim`, `prodi`, `asal`, `alamat_sekarang` | text | |
 | `tempat_tanggal_lahir` | text | format `Kota, 1 Januari 2005` |
-| `foto_url` | text | URL publik di bucket `dad_photos` |
-| `bukti_pembayaran_path` | text | nama objek di bucket privat `dad_payments` |
+| `foto_url` | text | nama objek di bucket privat `dad_photos` (`<uuid>.<ext>`). Baris lama masih berisi URL publik penuh; dashboard menerima keduanya |
+| `bukti_pembayaran_path` | text, unique (bila tidak null) | nama objek di bucket privat `dad_payments` |
 | `status` | text, not null, default `pending`, check `pending`/`verified`/`rejected` | hasil verifikasi admin. Ditambahkan oleh migrasi `20261210000000_security_hardening.sql` (sebelumnya tidak ada di produksi) |
 | `status_pembayaran` | text | kolom lama, **tidak dipakai** kode |
 | `created_at` | timestamptz | |
@@ -111,20 +113,20 @@ Data lama mungkin masih memakai kolom `tempat_lahir`, `tanggal_lahir`, `domisili
 
 ## 4. Hak akses (RLS)
 
-Ringkasan dari `supabase/migrations/20261210000000_security_hardening.sql` (**belum diterapkan di produksi**):
+Ringkasan dari `20261210000000_security_hardening.sql` dan `20261228000100_dad_server_registration.sql`. Status penerapan di produksi: lihat [laporan remediasi](../security/SECURITY_REMEDIATION_2026-12-28.md).
 
 | Tabel | Publik (anon) | Akun tanpa role | admin | superadmin |
 |---|---|---|---|---|
 | `news` | baca yang `published` | sama | CRUD | CRUD |
 | `agendas`, `pengurus`, `divisions`, `alumni`, `products` | baca | baca | CRUD | CRUD |
-| `aspirations` | insert (`unread`, tanpa catatan) | sama | baca/ubah/hapus | sama |
-| `dad_registrations` | insert (`pending`) | sama | baca/ubah/hapus | sama |
-| `site_settings` | baca 2 key publik | sama | + ubah `is_dad_open` | semua |
+| `aspirations` | insert (`unread`, tanpa catatan, nama ≤ 100, kategori ≤ 50, pesan 1–2000 karakter) | sama | baca/ubah/hapus | sama |
+| `dad_registrations` | – (pendaftaran hanya lewat `/api/dad/register`) | – | baca/ubah/hapus, **kecuali** halaman Pendaftar DAD dimatikan untuk admin | baca/ubah/hapus |
+| `site_settings` | baca 2 key publik | sama | + ubah `is_dad_open` (bila halaman DAD diizinkan) | semua |
 | `organization_profile` | baca | baca | baca | tulis |
 | `system_logs` | – | – | baca + tambah | baca + tambah |
 | `profiles` | – | baca diri sendiri | baca diri sendiri | baca diri sendiri |
 
-Fungsi bantu: `private.dashboard_role()`, `private.is_admin()`, `private.is_superadmin()` (SECURITY DEFINER, `search_path = ''`). Setelah migrasi `20261212…`, `dashboard_role()` mengembalikan null untuk akun yang sedang di-ban, sehingga akun nonaktif diperlakukan seperti akun tanpa role.
+Fungsi bantu: `private.dashboard_role()`, `private.is_admin()`, `private.is_superadmin()`, `private.can_manage_dad()` (SECURITY DEFINER, `search_path = ''`). `can_manage_dad()` = superadmin, atau admin selama `web_settings.adminPages['/dashboard/daftar-dad']` bukan `false`. Setelah migrasi `20261212…`, `dashboard_role()` mengembalikan null untuk akun yang sedang di-ban, sehingga akun nonaktif diperlakukan seperti akun tanpa role.
 
 ## 5. Storage
 
@@ -135,10 +137,10 @@ Fungsi bantu: `private.dashboard_role()`, `private.is_admin()`, `private.is_supe
 | `pengurus_photos` | ya | foto pengurus | admin | – |
 | `ekowir_images` | ya | gambar produk | admin | – |
 | `organization-assets` | ya | logo (`logos/`) | superadmin (upsert) | – |
-| `dad_photos` | ya | foto peserta (dipakai ID card) | publik (insert saja) | 10 MB, gambar |
-| `dad_payments` | **tidak** (setelah migrasi) | bukti bayar | publik (insert saja) | 5 MB, gambar/PDF |
+| `dad_photos` | **tidak** (setelah migrasi `20261228000100`) | foto peserta (dipakai ID card) | hanya lewat signed upload URL dari `/api/dad/register` | 10 MB, gambar |
+| `dad_payments` | **tidak** | bukti bayar | hanya lewat signed upload URL dari `/api/dad/register` | 5 MB, gambar/PDF |
 
-Nama file upload DAD: `<uuid>.<ext>`. Admin melihat bukti bayar lewat signed URL berlaku 1 jam.
+Nama file upload DAD: `<uuid>.<ext>`, dibuat server. Admin melihat foto dan bukti bayar lewat signed URL berlaku 1 jam, dan file ikut terhapus saat pendaftar dihapus. Bucket DAD hanya bisa dibaca/dihapus oleh `can_manage_dad()`.
 
 ## 6. Pengujian
 Matriks akses di atas diuji otomatis: `bash supabase/tests/rls/run.sh` (Docker). Lihat [laporan pengujian](../security/SECURITY_TEST_REPORT.md).

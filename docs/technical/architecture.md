@@ -48,7 +48,6 @@ src/
 ├── components/common/            # Navbar, Footer, Logo, MaintenanceGuard, PaginationBar
 ├── components/modules/           # QrCodeModal
 ├── lib/
-│   ├── supabase/client.ts        # browser client
 │   ├── supabase/server.ts        # server client (cookie sesi)
 │   ├── supabase/admin.ts         # service-role client (HANYA server)
 │   ├── roles.ts                  # role dashboard + path khusus superadmin

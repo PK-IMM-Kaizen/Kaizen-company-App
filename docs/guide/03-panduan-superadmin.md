@@ -53,12 +53,14 @@ Pengaturan berlaku **langsung tanpa perlu deploy ulang**. Halaman ini punya 4 ta
 - Halaman yang dinonaktifkan menampilkan layar **maintenance** kepada pengunjung.
 - **Maintenance global** menutup seluruh website publik sekaligus.
 - Tombol cepat: **Aktifkan Semua** / **Tutup Semua**.
+- **Batasan:** maintenance adalah *pemberitahuan tampilan*. Isi halaman tetap terkirim ke browser dan masih bisa dibaca lewat view-source atau mesin pencari. Jangan memakai maintenance untuk menyembunyikan informasi rahasia: hapus atau ubah status kontennya (mis. berita jadi draft). Pengecualian: pendaftaran DAD ikut **ditolak di server** bila halaman Pendaftaran DAD atau seluruh website sedang maintenance.
 
 ### Tab "Tampilan Maintenance"
 Atur **judul** dan **pesan** yang muncul di layar maintenance.
 
 ### Tab "Akses Role Admin"
 Pilih halaman dashboard mana yang boleh dibuka oleh role **Admin** (Pendaftar DAD, Aspirasi, Alumni, Berita, Agenda, Kepengurusan, Bidang, Ekowir). Tombol cepat: **Izinkan Semua** / **Batasi Semua**.
+Pembatasan ini ditegakkan di server: admin yang membuka alamat halaman yang dibatasi dialihkan ke Dashboard. Untuk **Pendaftar DAD**, database juga menolak admin tersebut membaca, mengubah, menghapus data pendaftar, foto, dan bukti bayar, serta membuka/menutup pendaftaran.
 
 > Pembatasan ini mengatur **menu** yang terlihat oleh admin. Hak akses data sebenarnya diatur di database (RLS), dan semua admin tetap punya hak yang sama atas data konten.
 

@@ -14,6 +14,7 @@
 | `DELETE` | `/api/users?id=<uuid>` | superadmin | hapus akun |
 | `PATCH` | `/api/users/status` | superadmin | aktifkan / nonaktifkan akun |
 | `POST` | `/api/revalidate/news` | admin, superadmin | segarkan cache halaman publik berita |
+| `POST` | `/api/dad/register` | publik (rate limit) | pendaftaran DAD dua langkah (`prepare` → upload → `complete`) |
 
 Semua respons berformat JSON dan diberi header `Cache-Control: no-store`.
 
@@ -115,6 +116,23 @@ Tanpa body. Dipanggil dashboard Berita setelah menyimpan atau menghapus berita. 
 
 **200** `{ "revalidated": true }` · **401/403** seperti di atas.
 
+## 4.7 `POST /api/dad/register` — pendaftaran DAD
+
+Tidak butuh login. Memakai service role di server; browser tidak pernah menulis tabel atau bucket DAD.
+File diunggah langsung ke Storage karena foto (10 MB) + bukti (5 MB) melebihi batas body Vercel Function (4,5 MB).
+
+1. `{ "step": "prepare", "values": { namaLengkap, nomorHp, tempatLahir, tanggalLahir (YYYY-MM-DD), nim, prodi, asal, alamatSekarang }, "foto": { type, size }, "bukti": { type, size } }`
+   → `200 { ticket, foto: { path, token }, bukti: { path, token } }`. Tiket HMAC berlaku 30 menit.
+2. Browser: `storage.from('dad_photos' | 'dad_payments').uploadToSignedUrl(path, token, file)`.
+3. `{ "step": "complete", "ticket": "..." }` → `200 { ok: true }`. Server memeriksa kedua file (ada, MIME, ukuran) dan status pendaftaran, lalu menyimpan baris. Bila gagal, kedua file dari tiket ini dihapus. Pengiriman ulang tiket yang sama tidak membuat baris ganda.
+
+| Kode | Arti |
+|---|---|
+| 400 | data/file tidak valid (`field` menyebut isian), tiket tidak sah/kedaluwarsa, file belum terunggah |
+| 403 | origin asing, atau pendaftaran ditutup (`is_dad_open` false atau halaman `/daftar-dad` maintenance) |
+| 429 | rate limit per IP: `prepare` 60×/10 menit, `complete` 120×/10 menit (`Retry-After`). Longgar karena pendaftar di Wi-Fi kampus berbagi satu IP. Nilai di `src/lib/dadRegistration.ts` |
+| 500 | kesalahan server (detail hanya di log server) |
+
 ## 5. Endpoint yang dipanggil UI tetapi belum ada
 
 Tidak ada. (`PATCH /api/users/status` sudah diimplementasikan, lihat §4.5.)
@@ -124,10 +142,10 @@ Tidak ada. (`PATCH /api/users/status` sudah diimplementasikan, lihat §4.5.)
 | Operasi | Tabel/bucket | Pemanggil |
 |---|---|---|
 | SELECT | `news`, `agendas`, `pengurus`, `divisions`, `alumni`, `products`, `organization_profile`, `site_settings` | halaman publik |
-| INSERT | `aspirations`, `dad_registrations` | form publik |
-| Upload | `dad_photos`, `dad_payments` | form DAD |
+| INSERT | `aspirations` | form publik |
+| Upload (signed upload URL dari `/api/dad/register`) | `dad_photos`, `dad_payments` | form DAD |
 | CRUD | semua tabel konten, `aspirations`, `dad_registrations`, `site_settings`, `system_logs` | dashboard (sesuai role) |
-| Upload / signed URL | bucket aplikasi, `dad_payments` (signed URL 1 jam) | dashboard |
+| Upload / signed URL | bucket aplikasi; `dad_photos` dan `dad_payments` hanya signed URL 1 jam + hapus | dashboard |
 
 ## 7. Halaman metadata
 - `GET /sitemap.xml` — halaman statis + berita published (revalidate 1 jam).

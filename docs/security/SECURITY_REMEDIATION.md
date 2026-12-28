@@ -1,5 +1,7 @@
 # Perbaikan Keamanan
 
+> Lanjutan (28 Des 2026): [SECURITY_REMEDIATION_2026-12-28.md](SECURITY_REMEDIATION_2026-12-28.md). Pendaftaran DAD kini lewat server, sehingga catatan "file yatim" di §6 sudah ditangani di sana.
+
 Semua perubahan masih **lokal dan belum di-commit**. Tidak ada yang di-deploy, dan tidak ada yang dijalankan ke database produksi. ID temuan mengacu ke [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
 ## 1. Perubahan yang diterapkan

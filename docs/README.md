@@ -26,6 +26,7 @@ docs/
 └── security/                         ← KEAMANAN
     ├── SECURITY_AUDIT.md             hasil audit & temuan KZN-01…18
     ├── SECURITY_REMEDIATION.md       perbaikan & urutan rollout
+    ├── SECURITY_REMEDIATION_2026-12-28.md  remediasi lanjutan + kesiapan DAD
     ├── SECURITY_TEST_REPORT.md       hasil pengujian
     ├── SECURITY_RECOMMENDATIONS.md   rekomendasi & checklist produksi
     └── rls-test-output.txt           output mentah uji RLS
