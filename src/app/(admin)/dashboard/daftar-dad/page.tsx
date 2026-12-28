@@ -48,6 +48,7 @@ export interface DadRegistrant {
     alamat_sekarang: string
     prodi: string
     fotoUrl: string
+    fotoPath: string
     buktiPembayaranPath: string
     buktiPembayaranUrl: string | null
     status: 'pending' | 'verified' | 'rejected'
@@ -66,8 +67,23 @@ const Toast = Swal.mixin({
     }
 })
 
-// Signed links to private payment proofs expire after 1 hour (re-fetching the list renews them).
-const BUKTI_SIGNED_URL_TTL_SEC = 60 * 60
+// Photos and payment proofs are private: signed links expire after 1 hour (re-fetching the list renews them).
+const SIGNED_URL_TTL_SEC = 60 * 60
+
+// Object name inside the bucket. Older rows store the full public URL; newer rows store only the name.
+const storagePath = (bucket: string, value: unknown): string => {
+    if (typeof value !== 'string' || !value) return ''
+    const marker = `/storage/v1/object/public/${bucket}/`
+    const i = value.indexOf(marker)
+    if (i !== -1) return decodeURIComponent(value.slice(i + marker.length).split('?')[0])
+    return /^https?:\/\//.test(value) ? '' : value
+}
+
+// CSV opened in Excel: a cell starting with = + - @ (or tab/CR) would run as a formula.
+const csvCell = (text: unknown) => {
+    const v = String(text ?? '')
+    return `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`
+}
 
 export default function AdminDaftarDadPage() {
     const [registrants, setRegistrants] = useState<DadRegistrant[]>([])
@@ -166,13 +182,6 @@ export default function AdminDaftarDadPage() {
         }
     }
 
-    const getPublicUrl = (bucket: string, path: string) => {
-        if (!path) return ''
-        if (path.startsWith('http://') || path.startsWith('https://')) return path
-        const { data } = supabase.storage.from(bucket).getPublicUrl(path)
-        return data.publicUrl
-    }
-
     const fetchRegistrants = async () => {
         setIsLoading(true)
         try {
@@ -184,27 +193,30 @@ export default function AdminDaftarDadPage() {
             if (error) throw error
 
             if (data) {
-                // Payment proofs are private: serve them through short-lived signed URLs.
-                const buktiPaths: string[] = data
-                    .map((item: { bukti_pembayaran_path?: unknown }) => item.bukti_pembayaran_path)
-                    .filter((p: unknown): p is string => typeof p === 'string' && p !== '' && !/^https?:\/\//.test(p))
-                const signedBukti = new Map<string, string>()
-                if (buktiPaths.length > 0) {
-                    const { data: signed } = await supabase.storage
-                        .from('dad_payments')
-                        .createSignedUrls(buktiPaths, BUKTI_SIGNED_URL_TTL_SEC)
+                const sign = async (bucket: string, paths: string[]) => {
+                    const map = new Map<string, string>()
+                    if (paths.length === 0) return map
+                    const { data: signed, error: signError } = await supabase.storage
+                        .from(bucket)
+                        .createSignedUrls(paths, SIGNED_URL_TTL_SEC)
+                    if (signError) console.error(`Gagal membuat signed URL ${bucket}:`, signError.message)
                     for (const entry of signed || []) {
-                        if (entry.path && entry.signedUrl) signedBukti.set(entry.path, entry.signedUrl)
+                        if (entry.path && entry.signedUrl) map.set(entry.path, entry.signedUrl)
                     }
+                    return map
                 }
+                const fotoPaths = data.map((item: { foto_url?: unknown }) => storagePath('dad_photos', item.foto_url)).filter(Boolean)
+                const buktiPaths = data.map((item: { bukti_pembayaran_path?: unknown }) => storagePath('dad_payments', item.bukti_pembayaran_path)).filter(Boolean)
+                const [signedFoto, signedBukti] = await Promise.all([
+                    sign('dad_photos', fotoPaths),
+                    sign('dad_payments', buktiPaths)
+                ])
 
                 const formattedData: DadRegistrant[] = data.map((item: any) => {
-                    const fotoUrl = item.foto_url ? getPublicUrl('dad_photos', item.foto_url) : ''
-                    const buktiPath: string = item.bukti_pembayaran_path || ''
-                    // Fallback to the legacy public URL keeps the page working until the bucket is made private.
-                    const buktiUrl = buktiPath
-                        ? signedBukti.get(buktiPath) || getPublicUrl('dad_payments', buktiPath)
-                        : null
+                    const fotoPath = storagePath('dad_photos', item.foto_url)
+                    const buktiPath = storagePath('dad_payments', item.bukti_pembayaran_path)
+                    const fotoUrl = (fotoPath && signedFoto.get(fotoPath)) || ''
+                    const buktiUrl = (buktiPath && signedBukti.get(buktiPath)) || null
 
                     return {
                         id: item.id,
@@ -220,7 +232,8 @@ export default function AdminDaftarDadPage() {
                         alamat_sekarang: item.alamat_sekarang || '-',
                         prodi: item.prodi || '-',
                         fotoUrl: fotoUrl,
-                        buktiPembayaranPath: item.bukti_pembayaran_path || '',
+                        fotoPath,
+                        buktiPembayaranPath: buktiPath,
                         buktiPembayaranUrl: buktiUrl,
                         status: item.status || 'pending',
                         createdAt: item.created_at
@@ -319,15 +332,22 @@ export default function AdminDaftarDadPage() {
                 throw new Error('Akses ditolak oleh RLS Supabase. Tambahkan policy DELETE pada tabel.')
             }
 
+            // Hapus juga foto dan bukti pembayaran: "dihapus permanen" harus berlaku untuk filenya.
+            const target = registrants.find(item => item.id === id)
+            const fileResults = await Promise.all([
+                target?.fotoPath ? supabase.storage.from('dad_photos').remove([target.fotoPath]) : null,
+                target?.buktiPembayaranPath ? supabase.storage.from('dad_payments').remove([target.buktiPembayaranPath]) : null
+            ])
+            const fileError = fileResults.find(r => r?.error)?.error
+
             setRegistrants(prev => prev.filter(item => item.id !== id))
             if (selectedItem?.id === id) setSelectedItem(null)
 
             await logActivity('menghapus', `Peserta DAD: ${namaLengkap}`, 'users')
 
-            Toast.fire({
-                icon: 'success',
-                title: 'Data berhasil dihapus'
-            })
+            Toast.fire(fileError
+                ? { icon: 'warning', title: `Data dihapus, tetapi file gagal dihapus: ${fileError.message}` }
+                : { icon: 'success', title: 'Data berhasil dihapus' })
         } catch (error: any) {
             Toast.fire({
                 icon: 'error',
@@ -355,7 +375,7 @@ export default function AdminDaftarDadPage() {
 
         const rows = items
             .map(r => {
-                const clean = (text: string) => `"${String(text).replace(/"/g, '""')}"`
+                const clean = csvCell
                 return [
                     clean(r.id),
                     clean(r.namaLengkap),

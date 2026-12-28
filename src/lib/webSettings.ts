@@ -127,3 +127,12 @@ export function isPathUnderMaintenance(pathname: string, settings: WebSettings):
     const matchedRoute = resolveMatchedPublicRoute(pathname)
     return settings.pages[matchedRoute] === false
 }
+
+// Halaman dashboard yang dimatikan untuk role admin (Pengaturan Web -> Akses Role Admin).
+// Aturan pencocokan sama dengan dashboard layout. Dipakai proxy agar pembatasan berlaku di server.
+export function isAdminPageBlocked(pathname: string, settings: WebSettings): boolean {
+    const page = ADMIN_DASHBOARD_PAGES.find(
+        p => pathname === p.path || (p.path !== '/dashboard' && pathname.startsWith(`${p.path}/`))
+    )
+    return Boolean(page && settings.adminPages[page.path] === false)
+}

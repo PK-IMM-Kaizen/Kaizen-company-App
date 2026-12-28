@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { isSuperadminOnlyPath, normalizeRole } from './lib/roles'
+import { isAdminPageBlocked, mergeWebSettings } from './lib/webSettings'
 
 // Defense in depth only: the dashboard pages talk to Supabase directly from the browser,
 // so the authoritative access control is the Row Level Security in supabase/migrations.
@@ -65,6 +66,19 @@ export async function proxy(request: NextRequest) {
 
         if (role !== 'superadmin' && isSuperadminOnlyPath(pathname)) {
             return NextResponse.redirect(new URL('/dashboard', request.url))
+        }
+
+        // "Akses Role Admin" dulu hanya menyembunyikan menu. /dashboard sendiri tidak dialihkan
+        // (mencegah loop); layout menampilkan layar akses ditolak untuknya.
+        if (role === 'admin' && pathname !== '/dashboard') {
+            const { data: setting } = await supabase
+                .from('site_settings')
+                .select('value')
+                .eq('key', 'web_settings')
+                .maybeSingle()
+            if (isAdminPageBlocked(pathname, mergeWebSettings(setting?.value))) {
+                return NextResponse.redirect(new URL('/dashboard', request.url))
+            }
         }
     }
 

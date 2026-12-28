@@ -33,9 +33,7 @@ import {
     type FormValues
 } from './Form'
 import { formatTanggal } from './Format'
-
-const extOf = (file: File, fallback: string) =>
-    (file.name.split('.').pop() || fallback).toLowerCase().replace(/[^a-z0-9]/g, '') || fallback
+import { BUKTI_MIME_EXT, FOTO_MIME_EXT } from '../../../lib/dadRegistration'
 
 export default function DaftarDADPage() {
     const [isRegistrationOpen, setIsRegistrationOpen] = useState(false)
@@ -118,7 +116,7 @@ export default function DaftarDADPage() {
     const pickFoto = (file?: File) => {
         setFotoError('')
         if (!file) return
-        if (!file.type.startsWith('image/')) {
+        if (!FOTO_MIME_EXT[file.type]) {
             setFotoError('File harus berupa gambar (JPG, PNG, atau WEBP).')
             return
         }
@@ -140,7 +138,7 @@ export default function DaftarDADPage() {
         setBuktiError('')
         if (!file) return
         const isImage = file.type.startsWith('image/')
-        if (!isImage && file.type !== 'application/pdf') {
+        if (!BUKTI_MIME_EXT[file.type]) {
             setBuktiError('Bukti pembayaran harus berupa gambar atau PDF.')
             return
         }
@@ -222,47 +220,45 @@ export default function DaftarDADPage() {
         setIsSubmitting(true)
         setSubmitError('')
 
-        let fotoName: string | null = null
-        let buktiName: string | null = null
-
         try {
-            // Unguessable object names: registrant names must not be derivable from storage paths.
-            const base = crypto.randomUUID()
+            const post = async (payload: object) => {
+                const res = await fetch('/api/dad/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                })
+                const data = await res.json().catch(() => ({}))
+                if (!res.ok) throw new Error(data.error || 'Pendaftaran belum terkirim. Silakan coba lagi.')
+                return data
+            }
 
-            const fotoFile = `${base}.${extOf(foto, 'jpg')}`
-            const { error: fotoErr } = await supabase.storage.from('dad_photos').upload(fotoFile, foto)
-            if (fotoErr) throw new Error('Gagal mengunggah foto: ' + fotoErr.message)
-            fotoName = fotoFile
+            // 1. Server memvalidasi data dan memberi izin unggah sekali pakai.
+            const prep = await post({
+                step: 'prepare',
+                values,
+                foto: { type: foto.type, size: foto.size },
+                bukti: { type: bukti.type, size: bukti.size }
+            })
 
-            const { data: publicUrlData } = supabase.storage.from('dad_photos').getPublicUrl(fotoFile)
-
-            const buktiFile = `${base}.${extOf(bukti, 'jpg')}`
-            const { error: buktiErr } = await supabase.storage.from('dad_payments').upload(buktiFile, bukti)
-            if (buktiErr) throw new Error('Gagal mengunggah bukti pembayaran: ' + buktiErr.message)
-            buktiName = buktiFile
-
-            const { error: insertError } = await supabase.from('dad_registrations').insert([
-                {
-                    nama_lengkap: values.namaLengkap.trim(),
-                    nomor_hp: values.nomorHp.trim(),
-                    tempat_tanggal_lahir: `${values.tempatLahir.trim()}, ${formatTanggal(values.tanggalLahir)}`,
-                    nim: values.nim.trim(),
-                    asal: values.asal.trim(),
-                    alamat_sekarang: values.alamatSekarang.trim(),
-                    prodi: values.prodi.trim(),
-                    foto_url: publicUrlData.publicUrl,
-                    bukti_pembayaran_path: buktiFile
-                }
+            // 2. File diunggah langsung ke Storage (terlalu besar untuk lewat server).
+            const [fotoUp, buktiUp] = await Promise.all([
+                supabase.storage.from('dad_photos').uploadToSignedUrl(prep.foto.path, prep.foto.token, foto, { contentType: foto.type }),
+                supabase.storage.from('dad_payments').uploadToSignedUrl(prep.bukti.path, prep.bukti.token, bukti, { contentType: bukti.type })
             ])
-            if (insertError) throw new Error('Gagal menyimpan data: ' + insertError.message)
+            if (fotoUp.error || buktiUp.error) {
+                // complete melihat file yang kurang lalu menghapus file yang sudah terlanjur terunggah.
+                await post({ step: 'complete', ticket: prep.ticket }).catch(() => {})
+            }
+            if (fotoUp.error) throw new Error('Gagal mengunggah foto. Periksa koneksi lalu coba lagi.')
+            if (buktiUp.error) throw new Error('Gagal mengunggah bukti pembayaran. Periksa koneksi lalu coba lagi.')
+
+            // 3. Server memeriksa file lalu menyimpan pendaftaran (atau membersihkan file bila gagal).
+            await post({ step: 'complete', ticket: prep.ticket })
 
             setIsSuccess(true)
             window.scrollTo({ top: 0, behavior: 'smooth' })
-        } catch (error: any) {
-            console.error('Error submitting form:', error?.message)
-            if (fotoName) await supabase.storage.from('dad_photos').remove([fotoName]).catch(() => {})
-            if (buktiName) await supabase.storage.from('dad_payments').remove([buktiName]).catch(() => {})
-            setSubmitError(error?.message || 'Pendaftaran belum terkirim. Periksa koneksi lalu coba lagi.')
+        } catch (error) {
+            setSubmitError(error instanceof Error ? error.message : 'Pendaftaran belum terkirim. Periksa koneksi lalu coba lagi.')
         } finally {
             setIsSubmitting(false)
         }
