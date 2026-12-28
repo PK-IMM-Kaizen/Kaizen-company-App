@@ -203,7 +203,8 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
         date: rawItem.date || '',
         publishDate: rawItem.publish_date || rawItem.created_at || '',
         cover: rawItem.cover || '',
-        pwmuUrl: rawItem.pwmu_url || '',
+        // Hanya http(s): nilai dari admin dirender sebagai href.
+        pwmuUrl: /^https?:\/\//i.test(rawItem.pwmu_url || '') ? rawItem.pwmu_url : '',
         author: rawItem.author || 'Tim Redaksi',
         gallery: Array.isArray(rawItem.gallery) ? rawItem.gallery : []
     }
@@ -222,7 +223,7 @@ export default async function DetailBerita({ params }: { params: Promise<{ id: s
         publishDate: r.publish_date || r.created_at || '',
         excerpt: r.excerpt || (r.content ? r.content.substring(0, 100) + '...' : ''),
         newsType: r.news_type || (r.pwmu_url ? 'pwmu' : 'internal'),
-        pwmuUrl: r.pwmu_url || ''
+        pwmuUrl: /^https?:\/\//i.test(r.pwmu_url || '') ? r.pwmu_url : ''
     }))
 
     const articleUrl = `${SITE_URL}/berita/${rawItem.slug || paramSlug}`
