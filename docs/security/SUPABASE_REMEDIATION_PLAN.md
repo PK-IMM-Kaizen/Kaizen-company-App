@@ -147,7 +147,7 @@ Status per 28 Desember 2026. "Selesai" hanya dipakai untuk hal yang sudah terbuk
 
 | Pekerjaan | Bukti |
 |---|---|
-| Kode remediasi di-commit dan di-push ke `main` (`d9940ce` … `230449c`) | `HEAD` = `origin/main` = `230449c` |
+| Kode remediasi di-commit dan di-push ke `main` (`d9940ce` … `230449c`) | Per 28 Des 2026: `HEAD` = `origin/main` = `9f84685`. `src/` tidak berubah sejak `230449c`; commit sesudahnya hanya migrasi, uji, dan dokumen |
 | Kode remediasi live di produksi sejak 2026-12-28 12:20 UTC | GitHub Deployments `Production` → `230449c` dengan status `success` (Vercel). `GET https://www.imm-kaizen.org/api/dad/register` → 405 (route ada, hanya POST) |
 | Migrasi `20261210000000_security_hardening.sql` diterapkan | Audit read-only §3 |
 | Migrasi A `20261228000000_profile_role_guard.sql` diterapkan seluruhnya | Audit read-only §3 |
