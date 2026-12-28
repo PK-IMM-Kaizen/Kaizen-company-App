@@ -77,7 +77,7 @@ Tidak ada policy yang menjadi lebih longgar. Semua perubahan mempersempit akses.
 | `20261228000300_drop_template_storage_policy.sql` | S7 | `drop policy if exists "Allow public upload payment proof" on storage.objects` | Hampir nol, bucket targetnya tidak ada | Tidak ada |
 | `20261228000400_revoke_excess_table_grants.sql` | S9 | Cabut `truncate, trigger, references, maintain` dari `anon`/`authenticated` di semua tabel `public`, ditambah default privileges role `postgres` | Rendah. PostgREST tidak memakai hak ini. Tabel baru yang dibuat role selain `postgres` tidak tercakup | Tidak ada |
 
-Ketiganya aman dijalankan berulang dan tidak mengubah baris data. **Belum diuji**, karena Docker tidak diizinkan. Ketiga file berada di `supabase/migrations`, jadi akan ikut dijalankan oleh `supabase/tests/rls/run.sh` begitu Docker diizinkan.
+Ketiganya aman dijalankan berulang dan tidak mengubah baris data. **Belum diuji**: uji Docker sejauh ini hanya untuk Migrasi B. Ketiga file berada di `supabase/migrations`, jadi akan ikut dijalankan oleh `supabase/tests/rls/run.sh` begitu Docker diizinkan.
 
 ## 3. S4 — `site_settings.value` (investigasi, belum ada migrasi)
 
@@ -151,6 +151,9 @@ Status per 28 Desember 2026. "Selesai" hanya dipakai untuk hal yang sudah terbuk
 | Kode remediasi live di produksi sejak 2026-12-28 12:20 UTC | GitHub Deployments `Production` → `230449c` dengan status `success` (Vercel). `GET https://www.imm-kaizen.org/api/dad/register` → 405 (route ada, hanya POST) |
 | Migrasi `20261210000000_security_hardening.sql` diterapkan | Audit read-only §3 |
 | Migrasi A `20261228000000_profile_role_guard.sql` diterapkan seluruhnya | Audit read-only §3 |
+| Pre-flight Migrasi B (§7.3) lulus, 28 Des 2026 | MCP read-only: semua nilai sesuai, `is_dad_open = false`, tidak ada sisa B (index, policy, maupun fungsi). Data saat itu: 42 pendaftar, 86 foto, 69 bukti |
+| Uji lokal Migrasi B: 152 pass / 0 fail | `supabase/tests/migration_b/run.sh` (fixture boolean dan jsonb, pra-B, gagal, pemulihan) |
+| **Migrasi B `20261228000100` diterapkan** di produksi, 28 Des 2026 (sebelum 13:46 UTC; SQL Editor, "Success") | §7.4 struktur via MCP read-only: `dad_photos` private, `can_manage_dad` ada, index bukti ada, INSERT anon/authenticated dicabut, service_role tetap, policy DAD dan `site_settings` memakai `can_manage_dad`, `dad buckets: public upload` hilang. HTTP: anon insert → 401 `42501`; anon upload DAD → 403 RLS; URL publik `dad_photos` → `Bucket not found`; `news_images` tetap publik; `prepare` saat DAD tutup → 403. Tidak ada baris maupun file baru (42 / 86 / 69). Simulasi §7.4 (perlu `SET ROLE`) dan uji dashboard §7.6 A8–A14 belum dijalankan |
 
 ### 5.2 Commit
 
@@ -165,7 +168,7 @@ Status per 28 Desember 2026. "Selesai" hanya dipakai untuk hal yang sudah terbuk
 | # | Langkah | Prasyarat | Bisa dibatalkan? |
 |---|---|---|---|
 | 1 | Auth: matikan sign-up, aktifkan leaked password protection (§4) | — | Ya, dari dashboard |
-| 2 | Migrasi B `…0100` (§7) | Perbaikan `to_jsonb` sudah ter-commit; pre-flight §7.2 lulus | Ya, dengan SQL pemulihan §7.5 |
+| 2 | ~~Migrasi B `…0100` (§7)~~ **Selesai** (§5.1) | — | Ya, dengan SQL pemulihan §7.5 |
 | 3 | Uji pasca-B (§6 dan §7.6) | Langkah 2 | — |
 | 4 | Migrasi `…0300` (S7) | — (boleh sebelum atau sesudah B) | Ya, dengan membuat ulang policy (tidak disarankan) |
 | 5 | Migrasi `…0200` (S1, S6) | Langkah 1 | Ya, `grant execute … to public` lalu `create or replace` versi lama |
@@ -223,7 +226,7 @@ File ini membungkus semua perubahan dalam `begin … commit`. Kalau satu perinta
 - [ ] `is_dad_open = false`, sehingga tidak ada pendaftar yang sedang mengisi form.
 - [ ] Hasil blok 7.3 sesuai dengan harapan di setiap baris.
 - [ ] Hasil blok 7.3 sudah disimpan, misalnya sebagai screenshot, sebagai pembanding.
-- [ ] Ada orang yang siap menguji dashboard sesudahnya (§7.6).
+- [ ] Anda siap menjalankan §7.6 kelompok A sendiri sesudahnya, dengan akun admin dan superadmin yang sudah ada.
 
 ### 7.3 Pemeriksaan sebelum migrasi (read-only)
 
@@ -363,27 +366,80 @@ Kode yang sekarang live tetap berjalan dengan kondisi lama, karena memakai servi
 
 ### 7.6 Checklist uji keamanan dan dashboard
 
-Lakukan setelah 7.4 lulus. Langkah yang menulis data, yaitu membuka DAD dan mendaftar uji, akan membuat baris dan file sungguhan di produksi. Hapus lewat dashboard sesudahnya, atau lakukan di staging.
+Dijalankan sendiri setelah §7.4 lulus. Cukup memakai akun **admin** dan **superadmin** yang sudah ada; tidak perlu akun baru.
 
-- [ ] **Akses anonim** (anon key, tanpa login, dari terminal; jangan tempel key ke dokumen):
-  - `POST /rest/v1/dad_registrations` → 401/403 (`42501`);
-  - upload ke `/storage/v1/object/dad_photos/x.jpg` → ditolak;
-  - `GET /rest/v1/dad_registrations?select=id` → `[]`;
-  - URL foto publik lama → 400.
-- [ ] **DAD ditutup:** `POST https://www.imm-kaizen.org/api/dad/register` dengan `step: prepare` → 403.
-- [ ] **Dashboard admin dan superadmin:**
-  - daftar pendaftar tampil (42 baris);
-  - foto lama tampil lewat signed URL;
-  - bukti bayar terbuka;
-  - ubah status berhasil;
-  - toggle Buka/Tutup DAD berhasil.
-- [ ] **ID card:** terbentuk dengan foto untuk satu pendaftar lama.
-- [ ] **Ekspor:** CSV terbuka tanpa formula aktif; ZIP berisi foto dan bukti.
-- [ ] **Pendaftaran uji** (opsional, perlu membuka DAD sementara):
-  - satu pendaftaran lengkap berhasil;
-  - nama kedua file berbentuk UUID;
-  - foto tampil di dashboard;
-  - kemudian hapus pendaftar uji itu, lalu pastikan baris dan kedua filenya hilang;
-  - setelah selesai, tutup DAD lagi.
-- [ ] **Regresi:** admin bisa mengunggah gambar berita dan foto pengurus.
-- [ ] Jalankan `get_advisors(security)` lewat MCP read-only. Tidak boleh ada temuan baru.
+Baseline sebelum B diambil 28 Des 2026 lewat request baca-saja dan MCP read-only. Nilai "sekarang" di tabel adalah hasil baseline itu.
+
+#### A. Aman, tanpa data baru
+
+Uji ini hanya membaca, atau sengaja ditolak sebelum ada yang tersimpan.
+
+Untuk perintah terminal, isi `K` dengan anon key dari `.env.local` tanpa menampilkannya: `K=$(grep -E '^NEXT_PUBLIC_SUPABASE_(ANON|PUBLISHABLE)[A-Z_]*KEY=' .env.local | head -1 | cut -d= -f2- | tr -d '"\r')`. Lalu isi `U=https://ujybcnivohugkynjatut.supabase.co`.
+
+| # | Uji | Perintah / langkah | Sekarang (pra-B) | Harus setelah B |
+|---|---|---|---|---|
+| A1 | Anon membaca pendaftar | `curl -s "$U/rest/v1/dad_registrations?select=id&limit=1" -H "apikey: $K" -H "Authorization: Bearer $K"` | `[]` 200 | `[]` 200 |
+| A2 | URL publik `dad_photos` (objek fiktif) | `curl -s "$U/storage/v1/object/public/dad_photos/00000000-0000-4000-8000-000000000000.jpg"` | `Object not found` (bucket publik) | **Berubah**: bucket tidak lagi melayani URL publik (`Bucket not found` / 400). Pesan tepatnya belum terverifikasi |
+| A3 | URL publik `news_images` (regresi) | sama, ganti `dad_photos` menjadi `news_images` | `Object not found` | Tetap `Object not found` (bucket konten tetap publik) |
+| A4 | Anon list `dad_photos` | `curl -s -X POST "$U/storage/v1/object/list/dad_photos" -H "apikey: $K" -H "Authorization: Bearer $K" -H 'Content-Type: application/json' -d '{"prefix":"","limit":1}'` | `[]` 200 | `[]` |
+| A5 | API saat DAD tutup | `POST https://www.imm-kaizen.org/api/dad/register` dengan `step: prepare` dan data dummy yang valid, plus header `Origin: https://www.imm-kaizen.org` | 403 `Pendaftaran DAD sedang ditutup.` | 403 yang sama |
+| A6 | API dengan origin asing | sama, `Origin: https://evil.example` | 403 `Permintaan tidak diizinkan.` | 403 yang sama |
+| A7 | Anon insert langsung, dengan payload kosong `{}` | `curl -s -X POST "$U/rest/v1/dad_registrations" -H "apikey: $K" -H "Authorization: Bearer $K" -H 'Content-Type: application/json' -d '{}'` | **Jangan dijalankan sebelum B** | `42501 permission denied for table dad_registrations`. Payload `{}` juga melanggar NOT NULL, jadi tidak akan ada baris yang tersimpan meskipun B tidak berlaku |
+| A8 | Dashboard → Pendaftar DAD (admin) | login admin, buka halaman | — | 42 baris tampil, tanpa error di konsol |
+| A9 | Foto lama lewat signed URL | buka beberapa foto pendaftar | — | gambar tampil, URL berisi `/object/sign/dad_photos/` dan `token=` |
+| A10 | Bukti bayar | buka bukti satu pendaftar | — | file terbuka lewat `/object/sign/dad_payments/` |
+| A11 | ID card | tombol "Lihat ID Card" pada satu pendaftar | — | kartu terbentuk lengkap dengan foto |
+| A12 | Ekspor CSV | unduh CSV, buka di Excel | — | 42 baris; isi yang diawali `= + - @` tampil sebagai teks (diberi `'`) |
+| A13 | ZIP detail + bukti | unduh ZIP satu pendaftar | — | berisi `data-detail.csv` dan file bukti bayar |
+| A14 | Superadmin | ulangi A8–A10 dengan akun superadmin | — | sama dengan admin |
+| A15 | Advisor | `get_advisors(security)` lewat MCP read-only | lint `handle_new_user` dan leaked password | tidak ada temuan baru |
+| A16 | Struktur akhir | §7.4 lewat MCP read-only | — | semua nilai sesuai komentar |
+
+Data yang dibuka di A8–A13 adalah data pribadi pendaftar. Lakukan di perangkat sendiri, dan hapus file CSV/ZIP sesudahnya.
+
+#### B. Mengubah data produksi (perlu keputusan Anda)
+
+| # | Uji | Efek | Saran |
+|---|---|---|---|
+| B1 | Toggle Buka/Tutup DAD | Membuka pendaftaran untuk publik selama toggle aktif | Uji hanya bila siap menerima pendaftar sungguhan. Bila diuji, langsung tutup lagi dan cek `is_dad_open = false`. Hak aksesnya sudah terbukti di uji lokal (admin dan superadmin `1`, anon dan akun tanpa role `0`) |
+| B2 | Ubah status pendaftar | Mengubah data pendaftar sungguhan | Lewati, atau ubah lalu kembalikan ke status semula pada satu baris. Uji lokal sudah PASS |
+| B3 | Pendaftaran uji lengkap (foto + PDF) | Membuat satu baris dan dua file sungguhan | Hanya bila B1 disetujui. Gunakan nama yang jelas dummy, misalnya "UJI SISTEM – HAPUS". Periksa bahwa nama kedua file berbentuk UUID |
+| B4 | Hapus pendaftar uji | Menghapus baris dan file dari B3 | Hanya untuk baris B3. Setelah itu cek bahwa baris hilang dan objek storage berkurang 2 |
+| B5 | Regresi upload berita/pengurus | Menambah satu gambar | Unggah gambar dummy ke draft berita, lalu hapus. Atau lewati, karena policy `app buckets` sudah PASS di uji lokal |
+
+Kalau kelompok B dilewati, pembuktian alur tulis bergantung pada uji lokal (152/0) dan pemeriksaan struktur §7.4. Tulis di laporan bahwa alur tulis belum diuji di produksi.
+
+### 7.7 Prosedur eksekusi produksi
+
+Yang menjalankan: Anda, di Supabase Dashboard → SQL Editor (role `postgres`). Koneksi MCP Claude bersifat read-only dan tidak bisa menjalankan migrasi.
+
+1. **Siapkan file.**
+   - Di repo lokal: `git fetch && git status -sb`. Hasilnya harus `## main...origin/main`, tanpa ahead/behind.
+   - Lalu `git rev-parse --short=12 origin/main:supabase/migrations/20261228000100_dad_server_registration.sql`. Hasilnya harus `c6ff082b2b46`.
+   - Buka file itu dan pastikan memuat `jsonb_typeof(to_jsonb(s.value)) = 'object'`, serta tidak memuat `s.value -> 'adminPages'`.
+2. **Pre-flight.** Jalankan blok §7.3 dan `select value from public.site_settings where key = 'is_dad_open'`. Bandingkan hasilnya dengan nilai di §7.3, dan pastikan `is_dad_open = false`. **Berhenti** kalau ada satu saja yang berbeda.
+3. **Eksekusi.**
+   - Buka tab query baru. Tempel **seluruh isi file**, dari baris komentar pertama sampai `commit;`.
+   - Klik Run **satu kali**. Jangan memilih sebagian teks, karena SQL Editor hanya menjalankan teks yang terpilih.
+   - Hasil yang diharapkan: `Success. No rows returned`. NOTICE `… does not exist, skipping` adalah hal normal.
+4. **Kalau gagal:** catat pesan error lengkapnya. Transaksi sudah dibatalkan otomatis. Jalankan ulang §7.3: hasilnya harus identik dengan langkah 2. **Jangan menjalankan ulang** migrasi sebelum penyebabnya dipahami.
+5. **Verifikasi.**
+   - Jalankan blok struktur §7.4. Semua nilai harus sesuai komentar.
+   - Jalankan ketiga blok simulasi §7.4, masing-masing satu kali run, dan setiap blok diakhiri `rollback`. Hasilnya harus anon `false/0`, admin `true/42`, dan akun tanpa role `false/0`. Ini aman: di produksi `postgres` sudah terbukti menjadi anggota `anon` dan `authenticated`.
+6. **Uji fungsional.** §7.6 kelompok A. Kelompok B hanya sesuai keputusan Anda.
+7. **Penghentian dan pemulihan.**
+   - **Berhenti dan jangan lanjut** bila terjadi salah satu hal berikut:
+     - §7.4 tidak sesuai;
+     - dashboard tidak bisa memuat pendaftar;
+     - signed URL gagal untuk semua foto;
+     - A7 berhasil menyimpan baris.
+   - Lalu kirim hasilnya untuk dianalisis.
+   - Pemulihan penuh (§7.5) **membuka kembali** insert anon dan membuat `dad_photos` publik. Pakai hanya bila dashboard tidak bisa berjalan sama sekali dan tidak ada perbaikan cepat. Selama kondisi itu, DAD harus tetap tertutup.
+   - Setelah B diterapkan, **jangan rollback deploy Vercel** ke versi sebelum `e56d5e3`.
+8. **Catat hasil.** Tulis tanggal, jam (UTC), dan hasil §7.4 di §5.1 dokumen ini. Status migrasi baru boleh diubah menjadi "diterapkan" setelah §7.4 terverifikasi.
+
+Bukti pendukung:
+- Uji lokal `bash supabase/tests/migration_b/run.sh`: 152 pass / 0 fail, mencakup kondisi pra-B, B, varian jsonb, transaksi gagal, dan pemulihan §7.5.
+- Pre-flight produksi via MCP read-only, 28 Des 2026: semua nilai §7.3 sesuai, `is_dad_open = false`, tidak ada sisa B.
+- `postgres` punya `UPDATE` atas `storage.buckets`.
+- `postgres` boleh membuat policy di `storage.objects`, sesuai dokumentasi Supabase "Postgres Roles" (`supautils.policy_grants`).
