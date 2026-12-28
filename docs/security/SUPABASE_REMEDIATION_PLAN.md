@@ -153,15 +153,19 @@ Status per 28 Desember 2026. "Selesai" hanya dipakai untuk hal yang sudah terbuk
 | Migrasi A `20261228000000_profile_role_guard.sql` diterapkan seluruhnya | Audit read-only §3 |
 | Pre-flight Migrasi B (§7.3) lulus, 28 Des 2026 | MCP read-only: semua nilai sesuai, `is_dad_open = false`, tidak ada sisa B (index, policy, maupun fungsi). Data saat itu: 42 pendaftar, 86 foto, 69 bukti |
 | Uji lokal Migrasi B: 152 pass / 0 fail | `supabase/tests/migration_b/run.sh` (fixture boolean dan jsonb, pra-B, gagal, pemulihan) |
-| **Migrasi B `20261228000100` diterapkan** di produksi, 28 Des 2026 (sebelum 13:46 UTC; SQL Editor, "Success") | §7.4 struktur via MCP read-only: `dad_photos` private, `can_manage_dad` ada, index bukti ada, INSERT anon/authenticated dicabut, service_role tetap, policy DAD dan `site_settings` memakai `can_manage_dad`, `dad buckets: public upload` hilang. HTTP: anon insert → 401 `42501`; anon upload DAD → 403 RLS; URL publik `dad_photos` → `Bucket not found`; `news_images` tetap publik; `prepare` saat DAD tutup → 403. Tidak ada baris maupun file baru (42 / 86 / 69). Simulasi §7.4 (perlu `SET ROLE`) dan uji dashboard §7.6 A8–A14 belum dijalankan |
+| **Migrasi B `20261228000100` diterapkan** di produksi, 28 Des 2026 (SQL Editor, "Success"; jam eksekusi tidak tercatat) | §7.4 struktur via MCP read-only: `dad_photos` private, `can_manage_dad` ada, index bukti ada, INSERT anon/authenticated dicabut, service_role tetap, policy DAD dan `site_settings` memakai `can_manage_dad`, `dad buckets: public upload` hilang. HTTP: anon insert → 401 `42501`; anon upload DAD → 403 RLS; URL publik `dad_photos` → `Bucket not found`; `news_images` tetap publik; `prepare` saat DAD tutup → 403; origin asing → 403. Upload uji anon (A7b/A7c) ditolak; dicek tidak ada objek tersimpan. Tidak ada baris maupun file baru (42 / 86 / 69). `get_advisors(security)`: tidak ada temuan baru. Uji dashboard: lihat baris A8–A14 |
+| Simulasi §7.4 lulus, 28 Des 2026 | SQL Editor (role `postgres`), tiap blok diakhiri `rollback`: anon `false` / `0`, admin sah `true` / `42`, akun tanpa role `false` / `0`. Setelahnya MCP read-only: data tetap 42 / 86 / 69, `is_dad_open = false` |
+| Uji dashboard §7.6 A8–A13 (akun admin) lulus, 28 Des 2026 | Browser produksi: 42 peserta, 5 halaman, console bersih. Foto 42/42 lewat `/object/sign/dad_photos/` (200), 0 request `/object/public/dad_*`. Foto di modal Detail 3/3 termuat. Bukti 3/3 sampel lewat `/object/sign/dad_payments/` (200). ID card (2 sampel): template dan foto termuat di pratinjau; PNG valid 1020 × 1443 terunduh (isi gambar tidak dibuka). CSV, diperiksa dengan parser (bukan Excel): 42 baris × 11 kolom, UTF-8 BOM, 6 sel formula di-escape `'`, 0 yang lolos. ZIP (1 sampel): valid, berisi `data-detail.csv`, `ringkasan-detail.txt`, `bukti-pembayaran.jpeg`; teks toast tidak sempat terbaca. Setelah uji: 42 `pending`, 86 / 69, `is_dad_open = false`; file unduhan uji sudah dihapus |
+| Uji dashboard §7.6 A14 (akun superadmin) lulus, 28 Des 2026 | 42 peserta, 5 halaman, console bersih. 42/42 foto `/object/sign/dad_photos/` (200), bukti 1 sampel `/object/sign/dad_payments/` (200), pratinjau ID card: template dan foto termuat, CSV 42 × 11 (6 sel di-escape, 0 lolos). Setelah uji: 42 `pending`, 86 / 69, `is_dad_open = false`; CSV uji sudah dihapus |
 
 ### 5.2 Commit
 
 | Pekerjaan | Status |
 |---|---|
 | Perbaikan `to_jsonb()` di Migrasi B dan audit 04 blok 6 | **Selesai**: commit `5a9a8cd`, sudah di `origin/main` |
-| Draft migrasi `…0200`, `…0300`, `…0400` | Belum ter-commit |
-| Dokumen audit dan rencana ini | Belum ter-commit |
+| Draft migrasi `…0200`, `…0300`, `…0400` | **Selesai**: commit `a032818` |
+| Harness uji Migrasi B | **Selesai**: commit `ceb88ac`, `2eb5d85` |
+| Dokumen audit dan rencana ini | **Selesai**: commit `3a39461`, `235b008` |
 
 ### 5.3 Menunggu persetujuan (belum dijalankan)
 
@@ -170,6 +174,7 @@ Status per 28 Desember 2026. "Selesai" hanya dipakai untuk hal yang sudah terbuk
 | 1 | Auth: matikan sign-up, aktifkan leaked password protection (§4) | — | Ya, dari dashboard |
 | 2 | ~~Migrasi B `…0100` (§7)~~ **Selesai** (§5.1) | — | Ya, dengan SQL pemulihan §7.5 |
 | 3 | Uji pasca-B (§6 dan §7.6) | Langkah 2 | — |
+|   | Kelompok A §7.6 **selesai** (§5.1). Kelompok B §7.6 (mengubah data) **belum dijalankan** | Keputusan Anda | — |
 | 4 | Migrasi `…0300` (S7) | — (boleh sebelum atau sesudah B) | Ya, dengan membuat ulang policy (tidak disarankan) |
 | 5 | Migrasi `…0200` (S1, S6) | Langkah 1 | Ya, `grant execute … to public` lalu `create or replace` versi lama |
 | 6 | Migrasi `…0400` (S9) | — | Ya, `grant …` kembali |
@@ -180,6 +185,13 @@ Status per 28 Desember 2026. "Selesai" hanya dipakai untuk hal yang sudah terbuk
 Setelah Migrasi B diterapkan, **jangan rollback Vercel ke deploy sebelum `e56d5e3`**. Form DAD lama melakukan insert langsung dari browser, dan setelah B insert itu ditolak.
 
 Jalankan setiap migrasi per file. Jangan menempel beberapa file sekaligus ke SQL Editor.
+
+### 5.4 Temuan terbuka dari verifikasi pasca-B
+
+| # | Temuan | Dampak | Perbaikan |
+|---|---|---|---|
+| V1 | Nama objek Storage lama memuat nama pendaftar (pola `<timestamp>-<nama>.<ext>`, semua 155 file DAD lama) | Nama pendaftar terlihat di path signed URL, log Network, dan log server. Akses ke file tetap butuh token | Rename objek ke UUID dan perbarui path di `dad_registrations`. Operasi tulis produksi: perlu rencana dan persetujuan terpisah |
+| V2 | Ekspor CSV (kolom `URL Bukti Pembayaran`) dan `ringkasan-detail.txt` di ZIP memuat signed URL beserta token | Siapa pun yang memegang file ekspor bisa membuka bukti pembayaran selama token berlaku (60 menit) | Ubah kode dashboard: tulis path objek, bukan signed URL. Perubahan kode terpisah |
 
 ## 6. Checklist pengujian setelah deployment
 
@@ -408,6 +420,8 @@ Data yang dibuka di A8–A13 adalah data pribadi pendaftar. Lakukan di perangkat
 | B5 | Regresi upload berita/pengurus | Menambah satu gambar | Unggah gambar dummy ke draft berita, lalu hapus. Atau lewati, karena policy `app buckets` sudah PASS di uji lokal |
 
 Kalau kelompok B dilewati, pembuktian alur tulis bergantung pada uji lokal (152/0) dan pemeriksaan struktur §7.4. Tulis di laporan bahwa alur tulis belum diuji di produksi.
+
+**Status 28 Des 2026:** kelompok A sudah dijalankan; hasil aktual ada di §5.1. **Kelompok B (B1–B5) belum dijalankan.** Alur tulis di produksi (toggle DAD, ubah status, pendaftaran baru, hapus, upload konten) belum diuji.
 
 ### 7.7 Prosedur eksekusi produksi
 
