@@ -186,12 +186,21 @@ Setelah Migrasi B diterapkan, **jangan rollback Vercel ke deploy sebelum `e56d5e
 
 Jalankan setiap migrasi per file. Jangan menempel beberapa file sekaligus ke SQL Editor.
 
-### 5.4 Temuan terbuka dari verifikasi pasca-B
+### 5.4 Temuan dari verifikasi pasca-B
+
+**Masih terbuka:**
 
 | # | Temuan | Dampak | Perbaikan |
 |---|---|---|---|
 | V1 | Nama objek Storage lama memuat nama pendaftar (pola `<timestamp>-<nama>.<ext>`, semua 155 file DAD lama) | Nama pendaftar terlihat di path signed URL, log Network, dan log server. Akses ke file tetap butuh token | Rename objek ke UUID dan perbarui path di `dad_registrations`. Operasi tulis produksi: perlu rencana dan persetujuan terpisah |
-| V2 | Ekspor CSV (kolom `URL Bukti Pembayaran`) dan `ringkasan-detail.txt` di ZIP memuat signed URL beserta token | Siapa pun yang memegang file ekspor bisa membuka bukti pembayaran selama token berlaku (60 menit) | Ubah kode dashboard: tulis path objek, bukan signed URL. Perubahan kode terpisah |
+
+**V2: selesai.** Temuannya: ekspor CSV (kolom `URL Bukti Pembayaran`) dan `ringkasan-detail.txt` di ZIP memuat signed URL beserta token, sehingga pemegang file bisa membuka bukti pembayaran selama 60 menit.
+
+| Aspek | Status | Bukti |
+|---|---|---|
+| Implementasi | **Selesai** | Commit `64de9ce` (perbaikan: `src/lib/dadExport.ts`, `page.tsx`, tes) dan `d9b1ef0` (tes tambahan), keduanya di `origin/main`. Path bukti di file ekspor diambil dari kolom `bukti_pembayaran_path`, ditulis sebagai `dad_payments/<nama-objek>`. Judul kolom CSV dan jumlah kolom (11) tidak berubah |
+| Uji otomatis (`HEAD` = `d9b1ef0`) | **Lulus** | `npm test` 26 pass / 0 fail; `tsc --noEmit` exit 0; `npm run build` berhasil; ESLint `dadExport.ts` dan `dadExport.test.mjs` bersih; 16 masalah ESLint lama di `page.tsx` tidak bertambah |
+| Verifikasi produksi | **Lulus** | Dijalankan 28 Des 2026 pada deploy `64de9ce`, lewat sesi dashboard yang sudah login (peran akunnya tidak dicek ulang). CSV (42 × 11) dan seluruh byte ZIP tidak memuat `/object/sign/` maupun `token=`. Kolom bukti berisi `dad_payments/<obj>`. File bukti di ZIP berupa JPEG asli. Foto dan bukti di dashboard tetap lewat `/object/sign/` (200), TTL 3600 detik. Data tidak berubah. Deploy `d9b1ef0` juga `success`, dan selisihnya dengan `64de9ce` hanya `tests/dadExport.test.mjs` |
 
 ## 6. Checklist pengujian setelah deployment
 
