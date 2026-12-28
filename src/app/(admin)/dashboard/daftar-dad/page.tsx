@@ -35,25 +35,7 @@ import type { IdCardInput } from '../../../(public)/daftar-dad/idCard'
 import { slugify } from '../../../(public)/daftar-dad/Format'
 import { createZipBlob, type ZipEntryInput } from '../../../../lib/zip'
 import QrCodeModal from '../../../../components/modules/QrCodeModal'
-
-export interface DadRegistrant {
-    id: string
-    namaLengkap: string
-    nomorHp: string
-    asal: string
-    tempatLahir: string
-    tanggalLahir: string
-    tempatTanggalLahir: string
-    nim: string
-    alamat_sekarang: string
-    prodi: string
-    fotoUrl: string
-    fotoPath: string
-    buktiPembayaranPath: string
-    buktiPembayaranUrl: string | null
-    status: 'pending' | 'verified' | 'rejected'
-    createdAt: string
-}
+import { buildCsvContent, buildDetailSummary, storagePath, toDadRegistrant, type DadRegistrant } from '../../../../lib/dadExport'
 
 const Toast = Swal.mixin({
     toast: true,
@@ -69,21 +51,6 @@ const Toast = Swal.mixin({
 
 // Photos and payment proofs are private: signed links expire after 1 hour (re-fetching the list renews them).
 const SIGNED_URL_TTL_SEC = 60 * 60
-
-// Object name inside the bucket. Older rows store the full public URL; newer rows store only the name.
-const storagePath = (bucket: string, value: unknown): string => {
-    if (typeof value !== 'string' || !value) return ''
-    const marker = `/storage/v1/object/public/${bucket}/`
-    const i = value.indexOf(marker)
-    if (i !== -1) return decodeURIComponent(value.slice(i + marker.length).split('?')[0])
-    return /^https?:\/\//.test(value) ? '' : value
-}
-
-// CSV opened in Excel: a cell starting with = + - @ (or tab/CR) would run as a formula.
-const csvCell = (text: unknown) => {
-    const v = String(text ?? '')
-    return `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`
-}
 
 export default function AdminDaftarDadPage() {
     const [registrants, setRegistrants] = useState<DadRegistrant[]>([])
@@ -212,39 +179,7 @@ export default function AdminDaftarDadPage() {
                     sign('dad_payments', buktiPaths)
                 ])
 
-                const formattedData: DadRegistrant[] = data.map((item: any) => {
-                    const fotoPath = storagePath('dad_photos', item.foto_url)
-                    const buktiPath = storagePath('dad_payments', item.bukti_pembayaran_path)
-                    const fotoUrl = (fotoPath && signedFoto.get(fotoPath)) || ''
-                    const buktiUrl = (buktiPath && signedBukti.get(buktiPath)) || null
-
-                    return {
-                        id: item.id,
-                        namaLengkap: item.nama_lengkap || '-',
-                        nomorHp: item.nomor_hp || '-',
-                        asal: item.asal || '-',
-                        tempatLahir: item.tempat_lahir || '',
-                        tanggalLahir: item.tanggal_lahir || '',
-                        tempatTanggalLahir: item.tempat_lahir && item.tanggal_lahir
-                            ? `${item.tempat_lahir}, ${item.tanggal_lahir}`
-                            : item.tempat_tanggal_lahir || '-',
-                        nim: item.nim || '-',
-                        alamat_sekarang: item.alamat_sekarang || '-',
-                        prodi: item.prodi || '-',
-                        fotoUrl: fotoUrl,
-                        fotoPath,
-                        buktiPembayaranPath: buktiPath,
-                        buktiPembayaranUrl: buktiUrl,
-                        status: item.status || 'pending',
-                        createdAt: item.created_at
-                            ? new Date(item.created_at).toLocaleDateString('id-ID', {
-                                day: 'numeric',
-                                month: 'long',
-                                year: 'numeric'
-                            })
-                            : '-'
-                    }
-                })
+                const formattedData: DadRegistrant[] = data.map((item: any) => toDadRegistrant(item, signedFoto, signedBukti))
                 setRegistrants(formattedData)
             }
         } catch (error: any) {
@@ -356,45 +291,6 @@ export default function AdminDaftarDadPage() {
         }
     }
 
-    const buildCsvContent = (items: DadRegistrant[]): string => {
-        const delimiter = ';'
-        const headerArray = [
-            'ID',
-            'Nama Lengkap',
-            'No. WhatsApp/HP',
-            'NIM',
-            'Asal',
-            'Tempat & Tanggal Lahir',
-            'Alamat Sekarang',
-            'Prodi',
-            'Status',
-            'Tanggal Daftar',
-            'URL Bukti Pembayaran'
-        ]
-        const headers = headerArray.join(delimiter) + '\n'
-
-        const rows = items
-            .map(r => {
-                const clean = csvCell
-                return [
-                    clean(r.id),
-                    clean(r.namaLengkap),
-                    clean(r.nomorHp),
-                    clean(r.nim),
-                    clean(r.asal),
-                    clean(r.tempatTanggalLahir),
-                    clean(r.alamat_sekarang),
-                    clean(r.prodi),
-                    clean(r.status),
-                    clean(r.createdAt),
-                    clean(r.buktiPembayaranUrl || '-')
-                ].join(delimiter)
-            })
-            .join('\n')
-
-        return '\uFEFF' + headers + rows
-    }
-
     const triggerBlobDownload = (blob: Blob, filename: string) => {
         const url = window.URL.createObjectURL(blob)
         const a = document.createElement('a')
@@ -444,23 +340,7 @@ export default function AdminDaftarDadPage() {
         try {
             const encoder = new TextEncoder()
             const folderName = `Detail-DAD-${slugify(item.namaLengkap)}`
-            const statusLabel = item.status === 'verified' ? 'Lolos Verifikasi' : item.status === 'rejected' ? 'Ditolak' : 'Menunggu'
-
-            const summaryText = [
-                'DATA DETAIL CALON PESERTA DAD',
-                '==============================',
-                `ID               : ${item.id}`,
-                `Nama Lengkap     : ${item.namaLengkap}`,
-                `No. WhatsApp/HP  : ${item.nomorHp}`,
-                `NIM              : ${item.nim}`,
-                `Program Studi    : ${item.prodi}`,
-                `Tempat, Tgl Lahir: ${item.tempatTanggalLahir}`,
-                `Asal Daerah      : ${item.asal}`,
-                `Domisili Sekarang: ${item.alamat_sekarang}`,
-                `Status           : ${statusLabel}`,
-                `Tanggal Daftar   : ${item.createdAt}`,
-                `Bukti Pembayaran : ${item.buktiPembayaranUrl || 'Belum diunggah'}`
-            ].join('\n')
+            const summaryText = buildDetailSummary(item)
 
             const files: ZipEntryInput[] = [
                 {
