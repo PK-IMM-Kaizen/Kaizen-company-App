@@ -34,8 +34,14 @@ as $$
     select (select private.is_superadmin())
         or (
             (select private.is_admin())
+            -- Tipe kolom site_settings.value tidak boleh diasumsikan (error produksi 42883: boolean;
+            -- stub test lokal: jsonb).
+            -- to_jsonb() menerima tipe apa pun; adminPages hanya dibaca bila nilainya objek JSON,
+            -- sama seperti mergeWebSettings() di aplikasi (selain objek = pengaturan default).
             and coalesce(
-                (select s.value -> 'adminPages' ->> '/dashboard/daftar-dad'
+                (select case when jsonb_typeof(to_jsonb(s.value)) = 'object'
+                             then to_jsonb(s.value) -> 'adminPages' ->> '/dashboard/daftar-dad'
+                        end
                  from public.site_settings s where s.key = 'web_settings'),
                 'true'
             ) <> 'false'

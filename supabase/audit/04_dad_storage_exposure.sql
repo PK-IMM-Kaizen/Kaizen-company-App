@@ -41,3 +41,12 @@ select bukti_pembayaran_path, count(*)
 from public.dad_registrations
 where bukti_pembayaran_path is not null
 group by 1 having count(*) > 1;
+
+-- 6. Tipe kolom site_settings.value dan isi tiap key. Bila data_type = boolean, baris
+--    web_settings tidak bisa menyimpan objek pengaturan (maintenance, Akses Role Admin, pengumuman).
+select column_name, data_type, udt_name, column_default, is_nullable
+from information_schema.columns
+where table_schema = 'public' and table_name = 'site_settings'
+order by ordinal_position;
+select key, pg_typeof(value) as value_type, left(value::text, 200) as value_preview
+from public.site_settings order by key;
