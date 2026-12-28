@@ -2,6 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildCsvContent, buildDetailSummary, toDadRegistrant } from '../src/lib/dadExport.ts'
+import { createZipBlob } from '../src/lib/zip.ts'
 
 const SUPA = 'https://example.supabase.co/storage/v1/object'
 const signed = (bucket, name) => `${SUPA}/sign/${bucket}/${name}?token=eyJhbGciOiJIUzI1NiJ9.rahasia`
@@ -76,4 +77,27 @@ test('ringkasan-detail.txt: path objek, tanpa /object/sign/ dan token=', () => {
 test('CSV tetap menetralkan formula Excel', () => {
     const csv = buildCsvContent([mapRow({ nama_lengkap: '=HYPERLINK("x")' })])
     assert.match(csv, /"'=HYPERLINK\(""x""\)"/)
+})
+
+test('path ekspor hanya dari field path, bukan hasil parsing signed URL', () => {
+    // Bila kolom database berisi signed URL, nilai itu tidak boleh ikut terekspor.
+    const r = mapRow({ bukti_pembayaran_path: signed('dad_payments', 'x.pdf') })
+    assert.equal(r.buktiPembayaranPath, '')
+    assert.doesNotMatch(buildCsvContent([r]) + buildDetailSummary(r), /token=|\/object\/sign\//)
+})
+
+test('ZIP detail: seluruh byte arsip tanpa /object/sign/ dan token=; bukti berupa isi file', async () => {
+    const r = mapRow()
+    const proofBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]) // "%PDF-", isi file hasil unduhan
+    const enc = new TextEncoder()
+    const blob = createZipBlob([
+        { name: 'Detail-DAD-budi/data-detail.csv', data: enc.encode(buildCsvContent([r])) },
+        { name: 'Detail-DAD-budi/ringkasan-detail.txt', data: enc.encode(buildDetailSummary(r)) },
+        { name: 'Detail-DAD-budi/bukti-pembayaran.pdf', data: proofBytes },
+    ])
+    const text = new TextDecoder('latin1').decode(new Uint8Array(await blob.arrayBuffer()))
+    assert.doesNotMatch(text, /\/object\/sign\//)
+    assert.doesNotMatch(text, /token=/)
+    assert.ok(text.includes('%PDF-'))
+    assert.ok(text.includes('dad_payments/22222222-2222-4222-8222-222222222222.pdf'))
 })
