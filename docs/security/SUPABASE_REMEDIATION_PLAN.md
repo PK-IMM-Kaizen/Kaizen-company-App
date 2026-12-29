@@ -76,10 +76,30 @@ Tidak ada policy yang menjadi lebih longgar. Semua perubahan mempersempit akses.
 | `20261228000200_harden_handle_new_user.sql` | S1, S6 | `handle_new_user` tidak lagi mengisi `role`; `set search_path = ''`; `revoke all … from public, anon, authenticated` | Rendah. Trigger `on_auth_user_created` tidak disentuh, dan hak EXECUTE fungsi trigger hanya diperiksa saat `CREATE TRIGGER`. Kalau ternyata pembuatan akun gagal, rollback dengan `grant execute on function public.handle_new_user() to public` | Tidak ada. `/api/users` sudah memakai upsert role. Kolom `profiles.superadmin` tetap terisi default `'admin'` (S10) |
 | `20261228000300_drop_template_storage_policy.sql` | S7 | `drop policy if exists "Allow public upload payment proof" on storage.objects` | Hampir nol, bucket targetnya tidak ada | Tidak ada |
 | `20261228000400_revoke_excess_table_grants.sql` | S9 | Cabut `truncate, trigger, references, maintain` dari `anon`/`authenticated` di semua tabel `public`, ditambah default privileges role `postgres` | Rendah. PostgREST tidak memakai hak ini. Tabel baru yang dibuat role selain `postgres` tidak tercakup | Tidak ada |
+| `20261228000500_site_settings_jsonb.sql` | S4 | `site_settings.value` boolean → jsonb (`to_jsonb`), hanya bila kolom masih boolean | Rendah, tabel 1 baris. Pengaturan Web mulai berlaku (§3.2) | Pengaturan Web bisa disimpan lagi |
 
-Ketiganya aman dijalankan berulang dan tidak mengubah baris data. **Belum diuji**: uji Docker sejauh ini hanya untuk Migrasi B. Ketiga file berada di `supabase/migrations`, jadi akan ikut dijalankan oleh `supabase/tests/rls/run.sh` begitu Docker diizinkan.
+Keempatnya aman dijalankan berulang dan tidak menghapus baris data. Rollback yang sudah diuji ada di `supabase/rollback/<versi>_down.sql`.
 
-## 3. S4 — `site_settings.value` (investigasi, belum ada migrasi)
+**Uji lokal 28 Des 2026: 57 pass / 0 fail** (`bash supabase/tests/post_b/run.sh`, Docker `--network none`).
+
+- **Keadaan awal = produksi sekarang.** Fixture Migrasi B, lalu `handle_new_user` versi produksi, trigger `on_auth_user_created`, default privileges Supabase, Migrasi A, dan B.
+- **Pra-migrasi.** Uji mencatat temuannya memang nyata (6 uji). Contohnya: anon boleh EXECUTE `handle_new_user`, anon punya TRUNCATE, dan Simpan Pengaturan Web gagal dengan `22P02`.
+- **Sesudah migrasi.** Keempat migrasi dijalankan dua kali. Yang diuji:
+  - Sign-up lewat `supabase_auth_admin` tetap membuat profil dengan `role null`.
+  - `/api/users` (service_role) tetap bisa mengisi role `admin` dan `superadmin`.
+  - RPC `handle_new_user` oleh anon ditolak (`42501`).
+  - Upload konten admin tetap jalan.
+  - Grant SELECT/INSERT/UPDATE/DELETE tetap 56.
+  - TRUNCATE oleh anon ditolak.
+  - Aspirasi anon, ubah status, hapus, dan insert service_role tetap jalan.
+  - Superadmin menyimpan `web_settings` dan `is_dad_open` dalam satu upsert.
+  - Admin tidak bisa menulis `web_settings`.
+  - Ditambah 13 uji `can_manage_dad` varian jsonb.
+- **Rollback 0500 → 0200.** Keadaannya identik dengan sebelum migrasi: policy, bucket, grant, index, fungsi, trigger, tipe kolom, baris, dan default privileges.
+- **Regresi.** `supabase/tests/migration_b/run.sh` 152/0, dan `supabase/tests/rls/run.sh` AFTER 123/0 (memuat semua migrasi termasuk `…0500`).
+- **Batas.** Ini Postgres polos, bukan Supabase. PostgREST, Auth API, dan Storage API tidak ikut diuji. Staging tidak tersedia.
+
+## 3. S4 — `site_settings.value` (migrasi `…0500` siap, belum dijalankan)
 
 ### 3.1 Semua pemakaian
 
@@ -97,14 +117,7 @@ Ketiganya aman dijalankan berulang dan tidak mengubah baris data. **Belum diuji*
 
 ### 3.2 Rencana kompatibilitas
 
-SQL draft. **Jangan jalankan sebelum disetujui**, dan jangan jalankan sebelum Migrasi B:
-
-```sql
-begin;
-alter table public.site_settings
-    alter column value type jsonb using to_jsonb(value);
-commit;
-```
+SQL: `supabase/migrations/20261228000500_site_settings_jsonb.sql`. Versi di file itu idempoten, dan hanya mengubah kolom bila masih boolean. **Jangan jalankan sebelum disetujui.** Migrasi B sudah diterapkan.
 
 - **Data:** `false` menjadi `jsonb false`. Tidak ada data yang hilang. Saat ini hanya ada 1 baris.
 - **Lock:** `ACCESS EXCLUSIVE` sesaat pada tabel 1 baris. Request yang membaca pengaturan bisa tertunda beberapa milidetik.
@@ -135,6 +148,16 @@ Semua di Dashboard → **Authentication**. Saya tidak mengubah apa pun di sini.
 | Minimum password length | sama | Minimal 8, dan sebaiknya disamakan dengan validasi `/api/users` | Hanya berlaku untuk password baru |
 | Site URL / Redirect URLs | URL Configuration | Isi hanya domain produksi dan preview resmi | Tautan reset password ke domain lain akan ditolak |
 | Rate limits | Rate Limits | Biarkan default | — |
+
+**Nilai sekarang (28 Des 2026, `GET /auth/v1/settings`):**
+
+- `disable_signup: false`
+- `mailer_autoconfirm: false`
+- `phone_autoconfirm: false`
+- provider aktif: hanya `email`
+- `saml_enabled: false`
+
+Leaked password protection masih dilaporkan advisor. `src/` tidak pernah memanggil `signUp` atau `inviteUserByEmail`: semua akun dibuat lewat `admin.createUser` di `/api/users`. Artinya, mematikan sign-up tidak menghambat administrasi organisasi.
 
 Setelah mengubah pengaturan, cek dari terminal tanpa login. Anon key memang publik, tetapi jangan tempel ke dokumen:
 `curl -s "https://ujybcnivohugkynjatut.supabase.co/auth/v1/settings" -H "apikey: <anon key>"`. Hasilnya harus `"disable_signup": true`.
@@ -175,11 +198,12 @@ Status per 28 Desember 2026. "Selesai" hanya dipakai untuk hal yang sudah terbuk
 | 2 | ~~Migrasi B `…0100` (§7)~~ **Selesai** (§5.1) | — | Ya, dengan SQL pemulihan §7.5 |
 | 3 | Uji pasca-B (§6 dan §7.6) | Langkah 2 | — |
 |   | Kelompok A §7.6 **selesai** (§5.1). Kelompok B §7.6 (mengubah data) **belum dijalankan** | Keputusan Anda | — |
-| 4 | Migrasi `…0300` (S7) | — (boleh sebelum atau sesudah B) | Ya, dengan membuat ulang policy (tidak disarankan) |
-| 5 | Migrasi `…0200` (S1, S6) | Langkah 1 | Ya, `grant execute … to public` lalu `create or replace` versi lama |
-| 6 | Migrasi `…0400` (S9) | — | Ya, `grant …` kembali |
-| 7 | S4: ubah `site_settings.value` ke `jsonb` | Langkah 2, uji di staging, admin sudah diberi tahu | Ya, tetapi destruktif untuk `web_settings` (§3.2) |
-| 8 | Bersihkan file DAD tanpa pemilik (S5) | Daftar ditinjau panitia | **Tidak bisa dibatalkan** |
+| 4 | Migrasi `…0300` (S7), uji lokal lulus (§2) | — (boleh sebelum atau sesudah B) | Ya, `supabase/rollback/20261228000300_down.sql` (tidak disarankan) |
+| 5 | Migrasi `…0200` (S1, S6), uji lokal lulus (§2) | Langkah 1 | Ya, `supabase/rollback/20261228000200_down.sql` (diuji) |
+| 6 | Migrasi `…0400` (S9), uji lokal lulus (§2) | — | Ya, `supabase/rollback/20261228000400_down.sql` (diuji) |
+| 7 | S4: migrasi `…0500`, uji lokal lulus (§2). Staging tidak tersedia, jadi uji staging §3.2 diganti uji pasca-deploy di produksi | Langkah 2, admin sudah diberi tahu | Ya, `supabase/rollback/20261228000500_down.sql`, destruktif untuk `web_settings` |
+| 8 | Bersihkan file DAD tanpa rujukan (S5): [DAD_ORPHAN_RECONCILIATION.md](DAD_ORPHAN_RECONCILIATION.md) | Keputusan panitia §4 dokumen itu | **Tidak bisa dibatalkan** |
+| 8a | V1: rename objek lama ke UUID: [DAD_STORAGE_RENAME_V1.md](DAD_STORAGE_RENAME_V1.md) | Langkah 8 | Ya sampai `cleanup` (mode `rollback`). `cleanup` tidak bisa dibatalkan |
 | 9 | Jalankan ulang audit read-only | Semua langkah di atas | — |
 
 Setelah Migrasi B diterapkan, **jangan rollback Vercel ke deploy sebelum `e56d5e3`**. Form DAD lama melakukan insert langsung dari browser, dan setelah B insert itu ditolak.
@@ -201,6 +225,38 @@ Jalankan setiap migrasi per file. Jangan menempel beberapa file sekaligus ke SQL
 | Implementasi | **Selesai** | Commit `64de9ce` (perbaikan: `src/lib/dadExport.ts`, `page.tsx`, tes) dan `d9b1ef0` (tes tambahan), keduanya di `origin/main`. Path bukti di file ekspor diambil dari kolom `bukti_pembayaran_path`, ditulis sebagai `dad_payments/<nama-objek>`. Judul kolom CSV dan jumlah kolom (11) tidak berubah |
 | Uji otomatis (`HEAD` = `d9b1ef0`) | **Lulus** | `npm test` 26 pass / 0 fail; `tsc --noEmit` exit 0; `npm run build` berhasil; ESLint `dadExport.ts` dan `dadExport.test.mjs` bersih; 16 masalah ESLint lama di `page.tsx` tidak bertambah |
 | Verifikasi produksi | **Lulus** | Dijalankan 28 Des 2026 pada deploy `64de9ce`, lewat sesi dashboard yang sudah login (peran akunnya tidak dicek ulang). CSV (42 × 11) dan seluruh byte ZIP tidak memuat `/object/sign/` maupun `token=`. Kolom bukti berisi `dad_payments/<obj>`. File bukti di ZIP berupa JPEG asli. Foto dan bukti di dashboard tetap lewat `/object/sign/` (200), TTL 3600 detik. Data tidak berubah. Deploy `d9b1ef0` juga `success`, dan selisihnya dengan `64de9ce` hanya `tests/dadExport.test.mjs` |
+
+### 5.5 Master checklist (28 Des 2026)
+
+Status yang dipakai:
+
+- **COMPLETED:** sudah diterapkan dan terbukti di produksi.
+- **READY FOR PRODUCTION APPROVAL:** sudah diuji lokal; tinggal persetujuan.
+- **BLOCKED:** menunggu keputusan atau sarana yang belum ada.
+
+| Temuan | Status | Artefak | Bukti | Yang tersisa |
+|---|---|---|---|---|
+| Migrasi A, B | COMPLETED | `…0000`, `…0100` | §5.1 | — |
+| V2: signed URL di ekspor | COMPLETED | `64de9ce`, `d9b1ef0` | §5.4 | — |
+| S1/S6: `handle_new_user` | READY FOR PRODUCTION APPROVAL | `…0200`, rollback | §2: 13 uji, termasuk sign-up dan `/api/users` | Jalankan setelah Auth (langkah 1) |
+| S7: policy template | READY FOR PRODUCTION APPROVAL | `…0300`, rollback | §2: 6 uji. Bucket `nama_bucket_kamu` tidak ada di produksi (MCP) | Jalankan |
+| S9: grant berlebih | READY FOR PRODUCTION APPROVAL | `…0400`, rollback | §2: 11 uji; grant CRUD tidak berubah | Jalankan |
+| S4: `site_settings` jsonb | READY FOR PRODUCTION APPROVAL | `…0500`, rollback | §2: 6 uji + 13 uji jsonb. Di produksi Simpan Pengaturan Web masih gagal | Beri tahu admin, jalankan, lalu uji §3.2 di produksi |
+| Auth: sign-up dan leaked password | READY FOR PRODUCTION APPROVAL | §4 | `disable_signup: false` di produksi. Kode tidak memakai sign-up | Ubah di Dashboard. Leaked password mungkin butuh paket Pro (**Pending Decision**) |
+| S5: 71 file tanpa rujukan | BLOCKED (keputusan panitia) | DAD_ORPHAN_RECONCILIATION.md | 4 kelas, angka diverifikasi MCP | Keputusan §4 dokumen itu |
+| V1: nama objek berisi nama | READY FOR PRODUCTION APPROVAL, setelah S5 | `scripts/dad-rename-objects.mjs`, DAD_STORAGE_RENAME_V1.md | `tests/dadRename.test.mjs` 7/0, tes mutasi 2/2 | Belum pernah diuji ke Storage sungguhan (tidak ada staging) |
+| §7.6 kelompok B | Lihat §7.6 | — | — | — |
+| Staging | BLOCKED (tidak ada) | — | `.env.local` hanya untuk project produksi; tidak ada `supabase/config.toml` | Opsional: Supabase branch atau project uji |
+
+Urutan yang disarankan:
+
+1. Langkah 1 (Auth).
+2. `…0300`, `…0400`, `…0200`, masing-masing satu file per Run.
+3. `…0500`, setelah admin diberi tahu.
+4. Uji §3.2 di produksi dan audit read-only.
+5. Keputusan S5, lalu hapus file.
+6. V1.
+7. Audit akhir (langkah 9).
 
 ## 6. Checklist pengujian setelah deployment
 
@@ -431,6 +487,18 @@ Data yang dibuka di A8–A13 adalah data pribadi pendaftar. Lakukan di perangkat
 Kalau kelompok B dilewati, pembuktian alur tulis bergantung pada uji lokal (152/0) dan pemeriksaan struktur §7.4. Tulis di laporan bahwa alur tulis belum diuji di produksi.
 
 **Status 28 Des 2026:** kelompok A sudah dijalankan; hasil aktual ada di §5.1. **Kelompok B (B1–B5) belum dijalankan.** Alur tulis di produksi (toggle DAD, ubah status, pendaftaran baru, hapus, upload konten) belum diuji.
+
+**Klasifikasi kelompok B.** Semua uji B mengubah data produksi; tidak ada yang bisa dijalankan read-only. Hak aksesnya sudah terbukti di uji lokal. Yang belum terbukti adalah jalur HTTP sungguhan: PostgREST, Storage API, dan route Next.js.
+
+| # | Bukti keamanan yang sudah ada | Status | Alasan |
+|---|---|---|---|
+| B1 | Uji lokal `can_manage_dad` dan toggle per role (152/0, 57/0) | **Pengecualian, bukan syarat keamanan** | Membuka pendaftaran ke publik. Cukup diuji saat DAD memang akan dibuka: buka, cek, lalu putuskan |
+| B2 | Uji lokal update status admin (`0400: admin ubah status pendaftar`) | **Pengecualian** | Mengubah data pendaftar sungguhan. Akan teruji sendiri saat panitia memverifikasi peserta pertama |
+| B3 | Uji lokal insert service_role. Route `/api/dad/register` memeriksa origin dan status DAD (A5, A6 lulus) | **Ditunda ke pembukaan DAD berikutnya** | Butuh B1. Saat pembukaan nanti, satu pendaftaran uji dengan nama dummy membuktikan alur foto+bukti berbasis UUID |
+| B4 | Uji lokal delete admin | **Ditunda bersama B3** | Hanya untuk baris dari B3 |
+| B5 | Uji lokal `0300: admin tetap upload news_images/pengurus_photos` | **Pengecualian** | Akan teruji sendiri saat admin mengunggah konten berikutnya. Bila gagal, gejalanya langsung terlihat (toast error) dan rollback `…0300` tersedia |
+
+Dengan pengecualian ini, klaim yang sah adalah: **hak akses tulis terbukti di Postgres lokal; jalur tulis HTTP di produksi belum diuji.**
 
 ### 7.7 Prosedur eksekusi produksi
 
