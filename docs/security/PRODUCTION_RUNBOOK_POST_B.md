@@ -142,8 +142,8 @@ Semua rollback teruji lokal. Setelah 0500 → 0200 dibalik, keadaan identik deng
 
 ## 9. S5 dan V1 (sesudah langkah 1–5)
 
-1. **S5**: keputusan panitia per kelas ([DAD_ORPHAN_RECONCILIATION.md](DAD_ORPHAN_RECONCILIATION.md) §4), lalu hapus file lewat Dashboard → Storage. Ini **tidak bisa dibatalkan**.
-2. **V1**: ikuti [DAD_STORAGE_RENAME_V1.md](DAD_STORAGE_RENAME_V1.md) §5 (`plan` → `apply` → validasi → `cleanup`).
+1. **S5**: keputusan sudah ada, verifikasi dan backup sudah selesai ([DAD_ORPHAN_RECONCILIATION.md](DAD_ORPHAN_RECONCILIATION.md) §4.1–§5). Hapus 57 objek dengan `scripts/dad-orphan-delete.mjs delete`. Hanya bisa dipulihkan dari backup.
+2. **V1**: `plan` sudah dijalankan 29 Des 2026: 84 entri, 0 bentrok dengan S5. Ikuti [DAD_STORAGE_RENAME_V1.md](DAD_STORAGE_RENAME_V1.md) §5 (`apply` → validasi → `cleanup`).
 3. **Audit akhir**: V0 ditambah §7.4 `SUPABASE_REMEDIATION_PLAN.md`, dan `get_advisors(security)`. Yang diharapkan: lint `handle_new_user` hilang. Leaked password hilang bila langkah 1 berhasil mengaktifkannya.
 
 ## 10. Bukti uji di balik paket ini

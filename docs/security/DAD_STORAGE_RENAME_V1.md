@@ -77,7 +77,11 @@ Tidak ada tabel lain, view, fungsi DB, atau API lain yang memakai path ini. `sys
 
 ## 5. Langkah produksi (perlu persetujuan)
 
-1. Jalankan `plan` di perangkat sendiri dengan `.env.local`. Hasil yang diharapkan: `akan di-rename: 84`.
+1. `plan` **sudah dijalankan** 29 Des 2026, hanya membaca. Hasil: `baris: 42; akan di-rename: 84; sudah UUID/dilewati: 0`.
+   - Mapping: 42 `foto_url` + 42 `bukti_pembayaran_path`; 84 path lama unik, 84 path baru unik, semuanya berpola `<uuid>.<ext>` (jpg 53, png 20, jpeg 11).
+   - Irisan dengan target S5: 0.
+   - File: `%USERPROFILE%\kaizen-remediasi-2026-12-29\v1-map.json`, di luar repo dan memuat nama objek.
+   - Bila baris DAD berubah sebelum `apply`, skrip berhenti di baris itu; jalankan `plan` ulang dengan nama file baru.
 2. Kalau mau, pilih jendela waktu saat admin tidak sedang membuka dashboard. Pendaftaran DAD sedang tutup.
 3. Jalankan `apply`, lalu validasi §3.
 4. Jika ada masalah, jalankan `rollback`.
