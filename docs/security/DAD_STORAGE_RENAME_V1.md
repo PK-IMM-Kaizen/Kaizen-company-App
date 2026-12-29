@@ -22,25 +22,33 @@ Rujukan di DB: `dad_registrations.foto_url` (URL lama atau path) dan `dad_regist
 
 | Mode | Menulis ke Production? | Isi |
 |---|---|---|
-| `plan --map <file>` | Tidak | Membaca kolom `dad_registrations`, lalu menulis file mapping (`id`, kolom, nilai lama, path lama, path baru). File mapping yang sudah ada tidak ditimpa |
-| `apply --map <file>` | Ya | Per entri: salin objek ke nama baru, cocokkan ukuran, lalu `update … where id = … and <kolom> = <nilai lama>`. Berhenti di kesalahan pertama; bila diulang, entri yang selesai dilewati |
-| `rollback --map <file>` | Ya | Mengembalikan nilai lama, memastikan nilainya benar, lalu menghapus salinan baru. Objek lama tidak disentuh |
-| `cleanup --map <file>` | Ya, **tidak bisa dibatalkan** | Menolak berjalan bila ada baris yang belum menunjuk path baru atau objek barunya tidak ada. Setelah itu menghapus objek lama |
+| `plan --map <file>` | Tidak | Membaca kolom `dad_registrations`, lalu menulis file mapping baru. File mapping yang sudah ada tidak ditimpa |
+| `verify --map <file>` | Tidak | Mencocokkan mapping dengan isi DB dan Storage |
+| `copy --map <file>` | Ya (Storage) | Menyalin objek ke nama baru dan mencocokkan sha256. DB tidak disentuh |
+| `backup --map <file> --dir <folder>` | Tidak | Mengunduh objek lama beserta sha256 ke folder di luar repository |
+| `apply --map <file>` | Ya (DB) | Memperbarui path di DB. Menolak bila salinan belum ada |
+| `rollback --map <file>` | Ya | Mengembalikan path lama dan menghapus salinan baru |
+| `cleanup --map <file> --dir <folder>` | Ya, **tidak bisa dibatalkan** | Menghapus objek lama. Wajib ada backup yang cocok |
+| `restore --map <file> --dir <folder>` | Ya | Mengunggah ulang objek lama dari backup, sebelum rollback pasca-`cleanup` |
+
+Skrip menolak `--dir` di dalam repository, karena isinya file pendaftar.
 
 **File mapping** memuat nama objek lama, yang berisi nama pendaftar. Simpan di penyimpanan privat di luar repository, dan hapus setelah `cleanup` selesai serta diverifikasi.
 
 ## 4. Urutan
 
-1. `plan` (hanya membaca), lalu periksa isi mapping.
-2. `apply`, lalu validasi: semua `foto_url` dan `bukti_pembayaran_path` cocok dengan `^[0-9a-f-]{36}\.[a-z0-9]+$`, semua objek baru ada, dan dashboard menampilkan foto serta bukti.
-3. Bila ada masalah: `rollback`.
-4. Setelah terverifikasi: `cleanup`, lalu hapus file mapping.
+1. `plan`, lalu `verify` (keduanya hanya membaca).
+2. `copy`, lalu `backup`.
+3. `apply`, lalu validasi: semua `foto_url` dan `bukti_pembayaran_path` cocok dengan `^[0-9a-f-]{36}\.[a-z0-9]+$`, semua objek baru ada, dan dashboard menampilkan foto serta bukti.
+4. Bila ada masalah sebelum `cleanup`: `rollback`.
+5. Setelah terverifikasi: `cleanup`, lalu hapus file mapping.
+6. Bila perlu kembali setelah `cleanup`: `restore`, lalu `rollback`.
 
 ## 5. Uji
 
 | Uji | Cakupan |
 |---|---|
-| `node --test tests/dadRename.test.mjs` | `plan` hanya mengambil nama lama; `apply` bisa diulang; gagal di tengah tidak merusak baris berikutnya; ukuran beda berarti tidak ada update; `rollback` memulihkan; `cleanup` menolak bila belum siap |
+| `node --test tests/dadRename.test.mjs` | `plan` hanya mengambil nama lama; `verify` hanya membaca; `copy` dan `apply` bisa diulang; ukuran atau isi salinan berbeda menghentikan proses tanpa update; `rollback` memulihkan; `cleanup` menolak tanpa backup yang utuh; `restore` lalu `rollback` mengembalikan kondisi awal |
 | `bash supabase/tests/storage_v1/run.sh` | Skrip memakai storage-js dan postgrest-js ke Storage API, PostgREST, dan Postgres lokal |
 
 Versi Storage hosted bisa berbeda dari image lokal, jadi jalankan `plan` dulu sebelum `apply`.
