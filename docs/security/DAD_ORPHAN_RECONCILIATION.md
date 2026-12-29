@@ -70,7 +70,7 @@ from o where not referenced order by 1, slug, bucket_id, created_at;
 - **Manifest:** `supabase/audit/s5_orphan_manifest_2026-12-29.json`. Isinya ID objek, bucket, kelas, ukuran, dan mime; tanpa nama objek.
 - **`verify` B-admin,B-anon,C** (`scripts/dad-orphan-delete.mjs`, service role, hanya membaca): 57 objek {B-admin 45, B-anon 9, C 3}. Semua ID ada, ukuran sama dengan manifest, dan tidak satu pun dirujuk `dad_registrations`.
 - **`verify A`** ditolak skrip: "kelas A tidak boleh dihapus".
-- **`backup`:** 57 file + `index.json`, 16.513.127 byte. sha256 dan ukuran semua file cocok. Disimpan di luar repo: `%USERPROFILE%\kaizen-remediasi-2026-12-29\s5-backup`. Folder ini memuat data pribadi; hapus setelah masa simpan yang disepakati.
+- **`backup`:** sha256 dan ukuran semua file cocok. Hasil backup disimpan di luar repository, di penyimpanan privat. Hasil backup memuat data pribadi; hapus setelah masa simpan yang disepakati.
 - **Tidak bertentangan dengan V1:** irisan 57 target S5 dengan 84 path lama di mapping V1 adalah 0, dan dengan 84 path baru juga 0.
 - **Uji skrip S5:** `bash supabase/tests/storage_v1/run.sh` 9/9 ke Storage API lokal. Yang diuji: kelas A ditolak; objek yang dirujuk ditolak walaupun salah kelas di manifest; ukuran berubah ditolak; counts tidak cocok ditolak; backup rusak menghentikan delete; delete tidak menyentuh file pendaftar; restore mengembalikan nama dan isi yang identik.
 
@@ -79,7 +79,7 @@ from o where not referenced order by 1, slug, bucket_id, created_at;
 Dengan skrip (dianjurkan). Skrip memverifikasi ulang dan menolak bila backup tidak cocok:
 
 ```
-node scripts/dad-orphan-delete.mjs delete --manifest supabase/audit/s5_orphan_manifest_2026-12-29.json --classes B-admin,B-anon,C --dir "%USERPROFILE%\kaizen-remediasi-2026-12-29\s5-backup"
+node scripts/dad-orphan-delete.mjs delete --manifest supabase/audit/s5_orphan_manifest_2026-12-29.json --classes B-admin,B-anon,C --dir "<folder-backup>"
 ```
 
 Hasil yang diharapkan: `dihapus: 57; semua file pendaftar masih ada`. Lalu cek lewat MCP: `dad_photos` 86 → 49, `dad_payments` 69 → 49, 42 baris tetap. Pemulihan: `restore --dir <folder>`.
@@ -115,4 +115,4 @@ Dijalankan setelah persetujuan pemilik proyek untuk tepat 57 objek. Perintahnya 
 
 **Penghapusan di luar manifest tidak mungkin terjadi.** Skrip hanya menghapus objek yang ID-nya ada di manifest untuk kelas yang diminta, yang ukurannya sama, tidak dirujuk pendaftar, dan punya backup dengan sha256 cocok. Kelas A ditolak. Daftar penghapusan dibangun dari hasil pencocokan itu, bukan dari isi bucket (uji lokal 9/9).
 
-**Pemulihan:** `node scripts/dad-orphan-delete.mjs restore --dir "%USERPROFILE%\kaizen-remediasi-2026-12-29\s5-backup"`. Restore mengunggah ulang ke nama asli dengan ID objek baru.
+**Pemulihan:** `node scripts/dad-orphan-delete.mjs restore --dir "<folder-backup>"`. Restore mengunggah ulang ke nama asli dengan ID objek baru.
