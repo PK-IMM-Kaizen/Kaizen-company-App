@@ -68,6 +68,28 @@ chk "jendela habis: hit berikutnya diizinkan lagi" "$(hit k3 3 60)" "t"
 chk "jendela habis: hitungan mulai dari 1" "$(qa -c "select hits from private.rate_limit_counters where key = 'k3'")" "1"
 chk "argumen tidak valid ditolak" "$(qa -c "select public.rate_limit_hit('', 1, 60)" 2>&1 | grep -c 'argumen tidak valid')" "1"
 
+# B1: login menghitung kegagalan saja. peek = cek tanpa menambah, hit = catat kegagalan, reset = sesudah login berhasil.
+peek() { qa -c "select public.rate_limit_peek('$1', $2, $3)"; }
+chk "anon tidak bisa memanggil rate_limit_peek" "$(qa -c "select t.as_role('anon', null, \$\$select public.rate_limit_peek('x', 1, 60)::text\$\$)")" "ERR:42501"
+chk "authenticated tidak bisa memanggil rate_limit_reset" "$(qa -c "select t.as_role('authenticated', '$ADMIN', \$\$select public.rate_limit_reset('x')::text\$\$)")" "ERR:42501"
+chk "service_role bisa memanggil peek dan reset" "$(qa -c "select t.as_role('service_role', null, \$\$select public.rate_limit_peek('svc2', 1, 60)::text\$\$)")$(qa -c "select t.as_role('service_role', null, \$\$select public.rate_limit_reset('svc2')::text\$\$)")" "true"
+chk "peek kunci baru: boleh, dan tidak membuat baris" "$(peek f1 3 900)$(qa -c "select count(*) from private.rate_limit_counters where key = 'f1'")" "t0"
+chk "peek berulang tidak menambah hitungan" "$(peek f1 3 900)$(peek f1 3 900)$(peek f1 3 900)$(qa -c "select count(*) from private.rate_limit_counters where key = 'f1'")" "ttt0"
+hit f1 3 900 >/dev/null; hit f1 3 900 >/dev/null
+chk "2 kegagalan (batas 3): masih boleh mencoba" "$(peek f1 3 900)" "t"
+hit f1 3 900 >/dev/null
+chk "3 kegagalan (batas 3): diblokir" "$(peek f1 3 900)" "f"
+chk "peek saat diblokir tidak menambah hitungan" "$(qa -c "select hits from private.rate_limit_counters where key = 'f1'")" "3"
+q -c "update private.rate_limit_counters set window_start = now() - interval '899 seconds' where key = 'f1'"
+chk "1 detik sebelum jendela 900 detik habis: masih diblokir" "$(peek f1 3 900)" "f"
+q -c "update private.rate_limit_counters set window_start = now() - interval '901 seconds' where key = 'f1'"
+chk "jendela 900 detik habis: boleh lagi" "$(peek f1 3 900)" "t"
+chk "kegagalan pertama sesudah jendela habis mulai dari 1" "$(hit f1 3 900)$(qa -c "select hits from private.rate_limit_counters where key = 'f1'")" "t1"
+hit f2 3 900 >/dev/null; hit f2 3 900 >/dev/null; hit f2 3 900 >/dev/null
+qa -c "select public.rate_limit_reset('f2')" >/dev/null
+chk "reset menghapus penghitung kunci itu saja" "$(peek f2 3 900)$(qa -c "select count(*) from private.rate_limit_counters where key in ('f1','f2')")" "t1"
+chk "peek/reset argumen tidak valid ditolak" "$(qa -c "select public.rate_limit_peek('k', 0, 60)" 2>&1 | grep -c 'argumen tidak valid')$(qa -c "select public.rate_limit_reset('')" 2>&1 | grep -c 'argumen tidak valid')" "11"
+
 # Paralel: 20 panggilan serentak, batas 10 -> tepat 10 diizinkan
 for i in $(seq 1 20); do hit par 10 600 > "/tmp/par.$$.$i" & done; wait
 chk "paralel 20 hit, batas 10: tepat 10 diizinkan" "$(cat /tmp/par.$$.* | grep -c '^t$')" "10"
@@ -90,7 +112,7 @@ chk "admin tidak dibatasi saat batas global penuh" "$(asp_admin)" "OK"
 
 # Rollback
 q -f /rb/20261229000000_down.sql
-chk "rollback: fungsi hilang" "$(qa -c "select count(*) from pg_proc where proname in ('rate_limit_hit', 'aspirations_rate_limit')")" "0"
+chk "rollback: fungsi hilang" "$(qa -c "select count(*) from pg_proc where proname in ('rate_limit_hit', 'rate_limit_peek', 'rate_limit_reset', 'aspirations_rate_limit')")" "0"
 chk "rollback: tabel penghitung hilang" "$(qa -c "select to_regclass('private.rate_limit_counters') is null")" "t"
 chk "rollback: insert aspirasi kembali tanpa batas" "$(asp "$A")" "OK"
 q -f "/m/$M.sql"

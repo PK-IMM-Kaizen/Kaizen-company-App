@@ -1,6 +1,7 @@
 -- O1–O3: rate limit bersama lintas instance Vercel (sebelumnya hanya di memori per instance).
 -- Penghitung disimpan di Postgres. Kunci berisi hash SHA-256, bukan IP atau email mentah.
---   * public.rate_limit_hit(): dipanggil route server (login, DAD) lewat service role saja.
+--   * public.rate_limit_hit() / rate_limit_peek() / rate_limit_reset(): dipanggil route server (login, DAD)
+--     lewat service role saja.
 --   * Trigger aspirations: membatasi insert publik lewat REST (O2) per IP dan secara global.
 -- Idempoten. Rollback: supabase/rollback/20261229000000_down.sql
 
@@ -51,6 +52,54 @@ $$;
 
 revoke all on function public.rate_limit_hit(text, integer, integer) from public, anon, authenticated;
 grant execute on function public.rate_limit_hit(text, integer, integer) to service_role;
+
+-- Login (B1): kegagalan dihitung dengan rate_limit_hit SETELAH autentikasi ditolak; sebelum autentikasi
+-- route hanya memeriksa dengan rate_limit_peek, sehingga login berhasil tidak menambah penghitung.
+-- true = masih boleh mencoba (kurang dari p_max kegagalan dalam jendela aktif, atau jendela sudah lewat).
+create or replace function public.rate_limit_peek(p_key text, p_max integer, p_window_seconds integer)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+    v_allowed boolean;
+begin
+    if p_key is null or length(p_key) = 0 or length(p_key) > 200
+       or p_max is null or p_max < 1
+       or p_window_seconds is null or p_window_seconds < 1 or p_window_seconds > 86400 then
+        raise exception 'rate_limit_peek: argumen tidak valid';
+    end if;
+
+    select c.hits < p_max or c.window_start <= now() - make_interval(secs => p_window_seconds)
+      into v_allowed
+      from private.rate_limit_counters c
+     where c.key = p_key;
+
+    return coalesce(v_allowed, true);
+end;
+$$;
+
+-- Menghapus penghitung satu kunci (dipakai setelah login berhasil).
+create or replace function public.rate_limit_reset(p_key text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if p_key is null or length(p_key) = 0 or length(p_key) > 200 then
+        raise exception 'rate_limit_reset: argumen tidak valid';
+    end if;
+    delete from private.rate_limit_counters where key = p_key;
+end;
+$$;
+
+revoke all on function public.rate_limit_peek(text, integer, integer) from public, anon, authenticated;
+revoke all on function public.rate_limit_reset(text) from public, anon, authenticated;
+grant execute on function public.rate_limit_peek(text, integer, integer) to service_role;
+grant execute on function public.rate_limit_reset(text) to service_role;
 
 -- O2: insert aspirasi publik dibatasi 5 per 10 menit per IP dan 60 per jam secara global.
 -- IP diambil dari header yang diteruskan PostgREST. Bila tidak ada IP, hanya batas global berlaku

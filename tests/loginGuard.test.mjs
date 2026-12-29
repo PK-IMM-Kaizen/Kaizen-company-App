@@ -8,7 +8,13 @@ import {
     MAX_REQUESTS_PER_MINUTE,
     GUARD_COOKIE_NAME,
     GUARD_COOKIE_OPTIONS,
+    DEVICE_COOKIE_NAME,
+    DEVICE_COOKIE_OPTIONS,
+    DEVICE_TRUST_MS,
     checkIpBurstRateLimit,
+    isCredentialRejection,
+    isTrustedDevice,
+    signTrustedDevice,
     clearFailedAttempts,
     getLockoutStatus,
     isGuardSecretConfigured,
@@ -172,4 +178,54 @@ test('secret: token lama ditolak setelah LOGIN_GUARD_SECRET diganti', () => {
         assert.equal(verifyToken(t)?.p, 'x')
     })
     withEnv({ LOGIN_GUARD_SECRET: 'guard-uji-b' }, () => assert.equal(verifyToken(t), null))
+})
+
+const deviceCookie = token => `other=1; ${DEVICE_COOKIE_NAME}=${encodeURIComponent(token)}`
+
+test('perangkat tepercaya: sah untuk email yang sama (tanpa peka huruf/spasi), tidak untuk email lain', () => {
+    const token = signTrustedDevice('Admin@Test.Local')
+    assert.equal(isTrustedDevice(deviceCookie(token), 'admin@test.local'), true)
+    assert.equal(isTrustedDevice(deviceCookie(token), ' ADMIN@test.local '), true)
+    assert.equal(isTrustedDevice(deviceCookie(token), 'orang-lain@test.local'), false)
+    assert.equal(isTrustedDevice(null, 'admin@test.local'), false)
+    assert.equal(isTrustedDevice(deviceCookie(token), ''), false)
+    assert.ok(!token.includes('admin'), 'token tidak memuat email mentah')
+})
+
+test('perangkat tepercaya: kedaluwarsa setelah 30 hari', () => {
+    const token = signTrustedDevice('admin@test.local')
+    mock.timers.tick(DEVICE_TRUST_MS - 1000)
+    assert.equal(isTrustedDevice(deviceCookie(token), 'admin@test.local'), true)
+    mock.timers.tick(2000)
+    assert.equal(isTrustedDevice(deviceCookie(token), 'admin@test.local'), false)
+})
+
+test('perangkat tepercaya: token palsu, diubah, atau untuk keperluan lain ditolak', () => {
+    const token = signTrustedDevice('admin@test.local')
+    const [payload, sig] = token.split('.')
+    assert.equal(isTrustedDevice(deviceCookie(`${payload}.${sig.slice(0, -2)}xx`), 'admin@test.local'), false)
+    const forged = Buffer.from(JSON.stringify({ p: 'login-device', e: 'x', exp: Date.now() + 1e9 })).toString('base64url')
+    assert.equal(isTrustedDevice(deviceCookie(`${forged}.${sig}`), 'admin@test.local'), false)
+    // Token DAD atau cookie guard yang sah tidak bisa dipakai sebagai token perangkat.
+    const dad = signToken({ p: 'dad', e: 'x', exp: Date.now() + 60_000 })
+    assert.equal(isTrustedDevice(deviceCookie(dad), 'admin@test.local'), false)
+})
+
+test('cookie perangkat: httpOnly, strict, hanya dikirim ke /api/auth/login, 30 hari', () => {
+    assert.equal(DEVICE_COOKIE_OPTIONS.httpOnly, true)
+    assert.equal(DEVICE_COOKIE_OPTIONS.sameSite, 'strict')
+    assert.equal(DEVICE_COOKIE_OPTIONS.path, '/api/auth/login')
+    assert.equal(DEVICE_COOKIE_OPTIONS.maxAge, 30 * 24 * 60 * 60)
+})
+
+test('isCredentialRejection: 4xx dihitung; 429, 5xx, jaringan, dan tanpa status tidak', () => {
+    assert.equal(isCredentialRejection({ status: 400, code: 'invalid_credentials' }), true)
+    assert.equal(isCredentialRejection({ status: 403 }), true)
+    assert.equal(isCredentialRejection({ status: 422 }), true)
+    assert.equal(isCredentialRejection({ status: 429 }), false)
+    assert.equal(isCredentialRejection({ status: 500 }), false)
+    assert.equal(isCredentialRejection({ status: 503 }), false)
+    assert.equal(isCredentialRejection({ status: 0 }), false)
+    assert.equal(isCredentialRejection({}), false)
+    assert.equal(isCredentialRejection(null), false)
 })

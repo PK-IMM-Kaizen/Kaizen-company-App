@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rateLimitKey, sharedRateLimitHit } from '../src/lib/sharedRateLimit.ts'
+import { rateLimitKey, sharedRateLimitHit, sharedRateLimitPeek, sharedRateLimitReset } from '../src/lib/sharedRateLimit.ts'
 
 const client = (result) => () => ({ rpc: async (fn, args) => ({ ...result, _fn: fn, _args: args }) })
 
@@ -27,4 +27,21 @@ test('sharedRateLimitHit: error, data aneh, atau exception -> null (pakai batas 
     assert.equal(await sharedRateLimitHit(client({ data: null, error: { message: 'function does not exist' } }), 'k', 1, 60), null)
     assert.equal(await sharedRateLimitHit(client({ data: 'yes', error: null }), 'k', 1, 60), null)
     assert.equal(await sharedRateLimitHit(() => { throw new Error('not configured') }, 'k', 1, 60), null)
+})
+
+test('sharedRateLimitPeek: memanggil rate_limit_peek; error -> null', async () => {
+    let seen
+    const c = () => ({ rpc: async (fn, args) => { seen = { fn, args }; return { data: false, error: null } } })
+    assert.equal(await sharedRateLimitPeek(c, 'k', 10, 900), false)
+    assert.deepEqual(seen, { fn: 'rate_limit_peek', args: { p_key: 'k', p_max: 10, p_window_seconds: 900 } })
+    assert.equal(await sharedRateLimitPeek(client({ data: null, error: { message: 'x' } }), 'k', 10, 900), null)
+})
+
+test('sharedRateLimitReset: true bila berhasil, null bila error atau exception', async () => {
+    let seen
+    const c = () => ({ rpc: async (fn, args) => { seen = { fn, args }; return { data: null, error: null } } })
+    assert.equal(await sharedRateLimitReset(c, 'k'), true)
+    assert.deepEqual(seen, { fn: 'rate_limit_reset', args: { p_key: 'k' } })
+    assert.equal(await sharedRateLimitReset(client({ data: null, error: { message: 'x' } }), 'k'), null)
+    assert.equal(await sharedRateLimitReset(() => { throw new Error('down') }, 'k'), null)
 })

@@ -113,6 +113,43 @@ function verifyPayload(rawCookie?: string | null): CookieGuardPayload | null {
     return parsed as CookieGuardPayload
 }
 
+// Perangkat tepercaya (B1): setelah login berhasil, browser menerima token HMAC yang terikat ke hash
+// email. Batas kegagalan per email (lintas IP) tidak berlaku untuk perangkat ini, sehingga orang lain
+// yang mengirim password salah untuk email admin tidak bisa mengunci admin di perangkatnya sendiri.
+// Batas per IP dan lockout 3x tetap berlaku. Tanpa LOGIN_GUARD_SECRET token hanya sah di instance
+// yang sama, jadi fallback-nya adalah batas per email biasa (lebih ketat, bukan lebih longgar).
+export const DEVICE_COOKIE_NAME = 'kaizen_login_device'
+export const DEVICE_TRUST_MS = 30 * 24 * 60 * 60 * 1000
+export const DEVICE_COOKIE_OPTIONS = {
+    httpOnly: true,
+    sameSite: 'strict' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: '/api/auth/login',
+    maxAge: DEVICE_TRUST_MS / 1000,
+}
+
+function emailTag(email: string): string {
+    return crypto.createHash('sha256').update(email.trim().toLowerCase()).digest('hex').slice(0, 32)
+}
+
+export function signTrustedDevice(email: string): string {
+    return signToken({ p: 'login-device', e: emailTag(email), exp: Date.now() + DEVICE_TRUST_MS })
+}
+
+export function isTrustedDevice(cookieHeader: string | null | undefined, email: string): boolean {
+    if (!email) return false
+    const token = verifyToken(extractCookieValue(cookieHeader, DEVICE_COOKIE_NAME))
+    return Boolean(token && token.p === 'login-device' && token.e === emailTag(email))
+}
+
+// Supabase Auth menolak kredensial (400 invalid_credentials; 4xx lain seperti email belum dikonfirmasi):
+// kegagalan login yang dihitung. 429 (batas Supabase sendiri), 5xx, dan error jaringan (status 0 atau
+// tanpa status) adalah gangguan layanan: tidak dihitung, agar gangguan tidak mengunci admin.
+export function isCredentialRejection(error: { status?: unknown } | null | undefined): boolean {
+    const status = error?.status
+    return typeof status === 'number' && status >= 400 && status < 500 && status !== 429
+}
+
 export function extractCookieValue(cookieHeader: string | null | undefined, name: string): string | null {
     if (!cookieHeader) return null
     const pairs = cookieHeader.split(';')

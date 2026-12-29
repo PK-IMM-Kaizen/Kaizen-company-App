@@ -3,26 +3,43 @@ import { createClient } from '../../../../lib/supabase/server'
 import { getSupabaseAdmin } from '../../../../lib/supabase/admin'
 import { normalizeRole } from '../../../../lib/roles'
 import {
+    DEVICE_COOKIE_NAME,
+    DEVICE_COOKIE_OPTIONS,
     GUARD_COOKIE_NAME,
     GUARD_COOKIE_OPTIONS,
     checkIpBurstRateLimit,
     clearFailedAttempts,
     getClientIp,
     getLockoutStatus,
+    isCredentialRejection,
+    isTrustedDevice,
     recordFailedAttempt,
+    signTrustedDevice,
     verifySameOrigin,
 } from '../../../../lib/loginGuard'
-import { rateLimitKey, sharedRateLimitHit } from '../../../../lib/sharedRateLimit'
+import { rateLimitKey, sharedRateLimitHit, sharedRateLimitPeek, sharedRateLimitReset } from '../../../../lib/sharedRateLimit'
 
 function sleepWithJitter(minMs = 350, maxMs = 550) {
     const delay = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs
     return new Promise(resolve => setTimeout(resolve, delay))
 }
 
-// Batas bersama lintas instance (O1). Batas memori per instance tetap berlaku lebih dulu.
-const SHARED_LOGIN_WINDOW_SEC = 15 * 60
-const SHARED_LOGIN_MAX_PER_EMAIL = 10
-const SHARED_LOGIN_MAX_PER_IP = 30
+// Batas kegagalan bersama lintas instance (O1, B1). Hanya login yang DITOLAK yang dihitung; login berhasil
+// tidak menambah apa pun dan menghapus penghitung email. Jendela tetap 15 menit sejak kegagalan pertama.
+// Per email berlaku lintas IP, kecuali dari perangkat tepercaya (lihat isTrustedDevice). Batas memori per
+// instance (burst 12/menit, lockout 3x) tetap berlaku lebih dulu dan menjadi cadangan bila DB tidak tersedia.
+const LOGIN_FAIL_WINDOW_SEC = 15 * 60
+const LOGIN_FAIL_MAX_PER_EMAIL = 10
+const LOGIN_FAIL_MAX_PER_IP = 30
+
+// shortcut: cek (peek) lalu catat (hit) tidak atomik, jadi permintaan paralel bisa melewati batas sebanyak
+// jumlah paralelnya; dibatasi burst 12/menit per IP. Ganti dengan satu RPC atomik bila itu tidak cukup.
+async function recordSharedFailure(ipKey: string, emailKey: string | null) {
+    await Promise.all([
+        sharedRateLimitHit(getSupabaseAdmin, ipKey, LOGIN_FAIL_MAX_PER_IP, LOGIN_FAIL_WINDOW_SEC),
+        emailKey ? sharedRateLimitHit(getSupabaseAdmin, emailKey, LOGIN_FAIL_MAX_PER_EMAIL, LOGIN_FAIL_WINDOW_SEC) : null,
+    ])
+}
 
 function tooManyRequests(retryAfterSec: number) {
     return NextResponse.json(
@@ -136,17 +153,22 @@ export async function POST(request: Request) {
         return res
     }
 
-    const [emailOk, ipOk] = await Promise.all([
-        rawEmail
-            ? sharedRateLimitHit(getSupabaseAdmin, rateLimitKey('login-email', rawEmail), SHARED_LOGIN_MAX_PER_EMAIL, SHARED_LOGIN_WINDOW_SEC)
+    const ipFailKey = rateLimitKey('login-fail-ip', ip)
+    const emailFailKey = rawEmail ? rateLimitKey('login-fail-email', rawEmail) : null
+    const trustedDevice = rawEmail ? isTrustedDevice(cookieHeader, rawEmail) : false
+    const [ipOk, emailOk] = await Promise.all([
+        sharedRateLimitPeek(getSupabaseAdmin, ipFailKey, LOGIN_FAIL_MAX_PER_IP, LOGIN_FAIL_WINDOW_SEC),
+        emailFailKey && !trustedDevice
+            ? sharedRateLimitPeek(getSupabaseAdmin, emailFailKey, LOGIN_FAIL_MAX_PER_EMAIL, LOGIN_FAIL_WINDOW_SEC)
             : null,
-        sharedRateLimitHit(getSupabaseAdmin, rateLimitKey('login-ip', ip), SHARED_LOGIN_MAX_PER_IP, SHARED_LOGIN_WINDOW_SEC),
     ])
-    if (emailOk === false || ipOk === false) {
-        return tooManyRequests(SHARED_LOGIN_WINDOW_SEC)
+    if (ipOk === false || emailOk === false) {
+        return tooManyRequests(LOGIN_FAIL_WINDOW_SEC)
     }
 
-    const currentLock = getLockoutStatus(ip, rawEmail, cookieHeader)
+    // Perangkat tepercaya juga tidak terkena kunci email di memori (kunci IP dan cookie tetap berlaku),
+    // agar 3 password salah dari orang lain tidak mengunci admin di perangkatnya sendiri.
+    const currentLock = getLockoutStatus(ip, trustedDevice ? undefined : rawEmail, cookieHeader)
     if (currentLock.locked) {
         return NextResponse.json(
             {
@@ -169,6 +191,8 @@ export async function POST(request: Request) {
     if (!rawEmail || !password || rawEmail.length > 254 || password.length > 256 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
         await sleepWithJitter()
         const failed = recordFailedAttempt(ip, rawEmail, cookieHeader)
+        // Email belum tentu valid, jadi hanya IP yang dihitung.
+        await recordSharedFailure(ipFailKey, null)
         const res = NextResponse.json(
             {
                 error: failed.locked
@@ -198,9 +222,20 @@ export async function POST(request: Request) {
         password,
     })
 
+    // Gangguan layanan (5xx, 429 Supabase, jaringan) bukan percobaan gagal: tidak dihitung dan tidak dicatat
+    // sebagai "Login Gagal". Hanya status dan kode error yang ditulis ke log, tidak pernah password.
+    if ((authError && !isCredentialRejection(authError)) || (!authError && !authData.user)) {
+        console.error('[login] layanan autentikasi tidak tersedia:', authError?.status ?? 'tanpa user', authError?.code ?? '')
+        return NextResponse.json(
+            { error: 'Layanan login sedang bermasalah. Silakan coba lagi beberapa saat lagi.' },
+            { status: 503, headers: { 'Retry-After': '30', 'Cache-Control': 'no-store' } }
+        )
+    }
+
     if (authError || !authData.user) {
         await sleepWithJitter()
         const failed = recordFailedAttempt(ip, rawEmail, cookieHeader)
+        await recordSharedFailure(ipFailKey, emailFailKey)
 
         await writeAuthLog(
             rawEmail,
@@ -249,6 +284,7 @@ export async function POST(request: Request) {
         await supabase.auth.signOut()
         await sleepWithJitter()
         const failed = recordFailedAttempt(ip, rawEmail, cookieHeader)
+        await recordSharedFailure(ipFailKey, emailFailKey)
         await writeAuthLog(
             rawEmail,
             'Login Gagal',
@@ -269,6 +305,9 @@ export async function POST(request: Request) {
     }
 
     clearFailedAttempts(ip, rawEmail)
+    // Penghitung email dihapus; penghitung IP tidak, agar akun sendiri tidak bisa dipakai untuk mereset
+    // batas IP sebelum menebak password akun lain.
+    if (emailFailKey) await sharedRateLimitReset(getSupabaseAdmin, emailFailKey)
     await writeAuthLog(
         rawEmail,
         'Login Berhasil',
@@ -287,5 +326,6 @@ export async function POST(request: Request) {
         }
     )
     res.cookies.delete(GUARD_COOKIE_NAME)
+    res.cookies.set(DEVICE_COOKIE_NAME, signTrustedDevice(rawEmail), DEVICE_COOKIE_OPTIONS)
     return res
 }

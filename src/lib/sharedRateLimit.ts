@@ -1,7 +1,8 @@
 import crypto from 'node:crypto'
 
 // Rate limit bersama lintas instance Vercel (O1–O3), disimpan di Postgres lewat
-// public.rate_limit_hit (supabase/migrations/20261229000000_shared_rate_limit.sql).
+// public.rate_limit_hit / rate_limit_peek / rate_limit_reset
+// (supabase/migrations/20261229000000_shared_rate_limit.sql).
 // Kunci berisi hash, bukan IP atau email mentah.
 
 type RpcClient = {
@@ -23,12 +24,42 @@ export async function sharedRateLimitHit(
     max: number,
     windowSeconds: number
 ): Promise<boolean | null> {
+    return callBoolean(getClient, 'rate_limit_hit', { p_key: key, p_max: max, p_window_seconds: windowSeconds })
+}
+
+// Cek tanpa menambah hitungan: true bila hitungan masih di bawah max (atau jendela sudah lewat).
+// Dipakai login: periksa sebelum autentikasi, catat dengan sharedRateLimitHit hanya bila ditolak.
+export async function sharedRateLimitPeek(
+    getClient: () => RpcClient,
+    key: string,
+    max: number,
+    windowSeconds: number
+): Promise<boolean | null> {
+    return callBoolean(getClient, 'rate_limit_peek', { p_key: key, p_max: max, p_window_seconds: windowSeconds })
+}
+
+// Hapus penghitung satu kunci. true = berhasil, null = tidak tersedia (penghitung akan kedaluwarsa sendiri).
+export async function sharedRateLimitReset(getClient: () => RpcClient, key: string): Promise<true | null> {
     try {
-        const { data, error } = await getClient().rpc('rate_limit_hit', {
-            p_key: key,
-            p_max: max,
-            p_window_seconds: windowSeconds,
-        })
+        const { error } = await getClient().rpc('rate_limit_reset', { p_key: key })
+        if (error) {
+            warnOnce(error.message)
+            return null
+        }
+        return true
+    } catch (err) {
+        warnOnce(err instanceof Error ? err.message : String(err))
+        return null
+    }
+}
+
+async function callBoolean(
+    getClient: () => RpcClient,
+    fn: string,
+    args: Record<string, unknown>
+): Promise<boolean | null> {
+    try {
+        const { data, error } = await getClient().rpc(fn, args)
         if (error || typeof data !== 'boolean') {
             warnOnce(error?.message ?? 'respons bukan boolean')
             return null
