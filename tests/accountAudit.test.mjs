@@ -5,6 +5,7 @@ import {
     ACCOUNT_AUDIT_ACTIONS,
     ACCOUNT_AUDIT_MODULE,
     buildAccountAuditRow,
+    formatActivitySummary,
     pickAuditMetadata,
 } from '../src/lib/accountAudit.ts'
 
@@ -83,4 +84,52 @@ test('aktor tanpa email tercatat Unknown, id tetap dari sesi', () => {
     const row = buildAccountAuditRow({ ...base, actor: { id: ACTOR.id, email: null } })
     assert.equal(row.admin_name, 'Unknown')
     assert.equal(JSON.parse(row.details).actor_id, ACTOR.id)
+})
+
+// --- Ringkasan aktivitas dashboard ---------------------------------------------------
+
+const auditRow = (action, result = 'berhasil', targetEmail = 'user@example.com') =>
+    buildAccountAuditRow({ ...base, action, result, targetId: TARGET, targetEmail, metadata: { role_lama: 'admin', role_baru: 'superadmin' } })
+
+test('ringkasan: keenam aksi tampil sebagai "AKSI — EMAIL" tanpa JSON atau ID internal', () => {
+    for (const action of ACCOUNT_AUDIT_ACTIONS) {
+        const row = auditRow(action)
+        const summary = formatActivitySummary({ ...row, id: 'x', created_at: '2026-12-30T00:00:00Z' })
+        assert.equal(summary, `${action} — user@example.com`)
+        for (const leak of [ACTOR.id, TARGET, REQ, '{', 'actor_id', 'request_id', 'metadata', 'role_lama']) {
+            assert.ok(!summary.includes(leak), `${action}: "${leak}" tidak boleh tampil`)
+        }
+    }
+})
+
+test('ringkasan: hasil gagal dan ditolak diberi label agar tidak terbaca sukses', () => {
+    assert.equal(formatActivitySummary(auditRow('Akun Dihapus', 'gagal')), 'Akun Dihapus — user@example.com (gagal)')
+    assert.equal(formatActivitySummary(auditRow('Role Diubah', 'ditolak')), 'Role Diubah — user@example.com (ditolak)')
+})
+
+test('ringkasan: log akun tanpa email atau dengan details rusak tetap aman', () => {
+    const noEmail = auditRow('Akun Dibuat', 'ditolak', null)
+    assert.equal(formatActivitySummary(noEmail), 'Akun Dibuat — email tidak tersedia (ditolak)')
+    const broken = { action: 'Akun Dihapus', target: 'user@example.com', module: 'Pengguna & Akses', details: '{"hasil":' }
+    assert.equal(formatActivitySummary(broken), 'Akun Dihapus — user@example.com (hasil tidak diketahui)')
+    const oddHasil = { ...broken, details: JSON.stringify({ hasil: 'toString' }) }
+    assert.equal(formatActivitySummary(oddHasil), 'Akun Dihapus — user@example.com (hasil tidak diketahui)')
+})
+
+test('ringkasan: log lama tetap tampil seperti sebelumnya', () => {
+    // Log login: details berupa teks.
+    const login = { action: 'Login Berhasil', target: 'Dashboard Panel', module: 'Autentikasi', details: 'Pengurus berhasil masuk dashboard dengan role: admin (IP: 10.0.0.1)' }
+    assert.equal(formatActivitySummary(login), login.details)
+    // Log halaman dashboard: tanpa details, aksi + target.
+    assert.equal(formatActivitySummary({ action: 'menambahkan', target: 'Berita Baru', type: 'news', details: null }), 'menambahkan Berita Baru')
+    assert.equal(formatActivitySummary({ action: 'memperbarui', target: 'Pengaturan Web & Akses Halaman' }), 'memperbarui Pengaturan Web & Akses Halaman')
+})
+
+test('ringkasan: format tidak dikenal punya fallback aman tanpa JSON mentah', () => {
+    // Aksi di luar kosakata dengan modul akun: diperlakukan sebagai log biasa, JSON tidak dirender.
+    const fake = { action: 'Akun Disulap', target: 't@example.com', module: 'Pengguna & Akses', details: JSON.stringify({ request_id: REQ }) }
+    assert.equal(formatActivitySummary(fake), 'Akun Disulap t@example.com')
+    assert.equal(formatActivitySummary({ action: 'x', details: '[1,2]' }), 'x')
+    assert.equal(formatActivitySummary({}), 'Aktivitas tanpa keterangan')
+    assert.equal(formatActivitySummary({ action: 42, target: { a: 1 }, details: { hasil: 'berhasil' } }), 'Aktivitas tanpa keterangan')
 })

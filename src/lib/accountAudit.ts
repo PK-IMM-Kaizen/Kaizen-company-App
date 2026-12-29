@@ -102,3 +102,31 @@ export function buildAccountAuditRow(entry: AccountAuditEntry): SystemLogRow {
         }),
     }
 }
+
+// Ringkasan satu baris untuk daftar aktivitas dashboard. Tidak pernah menampilkan JSON mentah
+// (actor_id, target_id, request_id, metadata). Log akun: "AKSI — EMAIL", ditambah hasil bila
+// bukan berhasil, supaya "Akun Dihapus" yang gagal tidak terbaca sebagai penghapusan.
+const RESULT_LABEL: Record<string, string> = { gagal: ' (gagal)', ditolak: ' (ditolak)' }
+const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : '')
+
+export function formatActivitySummary(log: { action?: unknown; target?: unknown; module?: unknown; details?: unknown }): string {
+    const action = text(log.action, 80)
+    const target = text(log.target, 254)
+    const details = text(log.details, 500)
+
+    if (log.module === ACCOUNT_AUDIT_MODULE && (ACCOUNT_AUDIT_ACTIONS as readonly string[]).includes(action)) {
+        let suffix = ' (hasil tidak diketahui)'
+        try {
+            const hasil = (JSON.parse(details) as { hasil?: unknown })?.hasil
+            if (hasil === 'berhasil') suffix = ''
+            else if (typeof hasil === 'string' && Object.hasOwn(RESULT_LABEL, hasil)) suffix = RESULT_LABEL[hasil]
+        } catch {
+            // details bukan JSON audit: tampilkan aksi saja, hasil tidak diketahui.
+        }
+        return `${action} — ${target || 'email tidak tersedia'}${suffix}`
+    }
+
+    // Log lama: teks details apa adanya; details berbentuk JSON yang tidak dikenal tidak dirender.
+    if (details && !/^[[{]/.test(details)) return details
+    return `${action} ${target}`.trim() || 'Aktivitas tanpa keterangan'
+}
