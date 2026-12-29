@@ -1,6 +1,8 @@
 # Paket eksekusi produksi pasca-Migrasi B
 
-Disiapkan 29 Des 2026. Belum ada langkah di dokumen ini yang dijalankan di produksi. Semua langkah dijalankan sendiri oleh superadmin. Claude hanya punya akses read-only.
+Disiapkan 29 Des 2026. Semua langkah dijalankan sendiri oleh superadmin. Claude hanya punya akses read-only.
+
+**Status 29 Des 2026: langkah 1–5 dan S5 selesai dan lulus V0 (§11). V1 menunggu persetujuan per tahap ([DAD_STORAGE_RENAME_V1.md](DAD_STORAGE_RENAME_V1.md) §6).**
 
 Urutan: **Auth → 0300 → 0400 → 0200 → 0500 → S5 → V1**. Satu langkah selesai dan terverifikasi dulu, baru lanjut ke berikutnya.
 
@@ -122,7 +124,7 @@ Kolom "Awal" diambil dari MCP read-only pada 29 Des 2026. Sel yang **tebal** ada
 | `s1_trigger` | O | O | O | O | O |
 | `s4_type` | boolean | boolean | boolean | boolean | **jsonb** |
 | `s4_rows` | `is_dad_open=false` | sama | sama | sama | sama, sampai Simpan pertama di Pengaturan Web |
-| `dad_rows` / `dad_objects` / `dashboard_accounts` | 42 / 155 / 2 | sama | sama | sama | sama |
+| `dad_rows` / `dad_objects` / `dashboard_accounts` | 42 / 155 / 2 (98 sesudah S5) | sama | sama | sama | sama |
 
 **FAIL** bila ada nilai yang tidak sesuai tabel. Jalankan rollback langkah itu (§8), lalu laporkan.
 
@@ -143,7 +145,7 @@ Semua rollback teruji lokal. Setelah 0500 → 0200 dibalik, keadaan identik deng
 ## 9. S5 dan V1 (sesudah langkah 1–5)
 
 1. **S5**: keputusan sudah ada, verifikasi dan backup sudah selesai ([DAD_ORPHAN_RECONCILIATION.md](DAD_ORPHAN_RECONCILIATION.md) §4.1–§5). Hapus 57 objek dengan `scripts/dad-orphan-delete.mjs delete`. Hanya bisa dipulihkan dari backup.
-2. **V1**: `plan` sudah dijalankan 29 Des 2026: 84 entri, 0 bentrok dengan S5. Ikuti [DAD_STORAGE_RENAME_V1.md](DAD_STORAGE_RENAME_V1.md) §5 (`apply` → validasi → `cleanup`).
+2. **V1**: `plan`, `verify`, dan `backup` sudah dijalankan 29 Des 2026 (semuanya baca saja). Ikuti [DAD_STORAGE_RENAME_V1.md](DAD_STORAGE_RENAME_V1.md) §6: `copy` → `apply` → `cleanup`, masing-masing dengan persetujuan sendiri.
 3. **Audit akhir**: V0 ditambah §7.4 `SUPABASE_REMEDIATION_PLAN.md`, dan `get_advisors(security)`. Yang diharapkan: lint `handle_new_user` hilang. Leaked password hilang bila langkah 1 berhasil mengaktifkannya.
 
 ## 10. Bukti uji di balik paket ini
@@ -152,5 +154,20 @@ Semua rollback teruji lokal. Setelah 0500 → 0200 dibalik, keadaan identik deng
 |---|---|---|
 | `bash supabase/tests/post_b/run.sh` | 58 / 0: pra-migrasi, 0300–0500 dua kali, rollback identik, backup 0500 | Postgres polos; tanpa PostgREST dan Auth API |
 | `bash supabase/tests/migration_b/run.sh`, `bash supabase/tests/rls/run.sh` | 152 / 0, AFTER 123 / 0 | Sama |
-| `bash supabase/tests/storage_v1/run.sh` | 15 / 15: skrip V1 lewat storage-js dan postgrest-js asli ke `storage-api:v1.112.34` dan `postgrest:v16.8` lokal | Versi Storage hosted bisa berbeda. CLI `main()` (createClient satu URL) tidak diuji karena tidak ada gateway |
-| `npm test` | 33 / 0 | — |
+| `bash supabase/tests/storage_v1/run.sh` | V1 22 / 22, S5 9 / 9: skrip lewat storage-js dan postgrest-js asli ke `storage-api:v1.112.34` dan `postgrest:v16.8` lokal | Versi Storage hosted bisa berbeda. Mode baca V1 (`plan`, `verify`, `backup`) sudah berjalan ke produksi; mode tulis belum |
+| `npm test` | 38 / 0 | — |
+
+## 11. Hasil eksekusi produksi (29 Des 2026)
+
+Setiap langkah dijalankan superadmin, lalu diverifikasi Claude dengan V0 lewat MCP read-only.
+
+| Langkah | Hasil | Bukti |
+|---|---|---|
+| 1 Auth | **Lulus**, dengan satu pengecualian | `GET /auth/v1/settings`: `disable_signup: true`. Toggle lain (manual linking, anonymous, Confirm email) tidak berubah. Leaked password protection **tidak tersedia** di paket Free ("Only available on Pro plan and above"); advisor `auth_leaked_password_protection` tetap ada sebagai risiko diterima |
+| 2 0300 | **Lulus** | `s7_template_policy` 0, `storage_policies` 6, nilai lain tetap |
+| 3 0400 | **Lulus** | `s9_excess` 0, `s9_defacl_excess` 0, `crud_grants` 180. REST anon: `site_settings` dan `news` 200, `dad_registrations` `[]` |
+| 4 0200 | **Lulus** | `search_path=""`, `sets_role` false, anon/auth exec false, trigger `O`. RPC anon `handle_new_user` ditolak `PGRST202`. Advisor: 3 lint `handle_new_user` hilang |
+| 5 0500 | **Lulus** | `s4_type` jsonb. Simpan di Pengaturan Web (superadmin, tanpa mengubah toggle): toast sukses, nilai sama setelah reload, baris `web_settings` terbentuk (11/11 halaman publik dan 9/9 halaman admin aktif, maintenance dan pengumuman mati), 1 entri `system_logs` bertipe settings. `is_dad_open` tetap false |
+| S5 | **Lulus** | 57 objek dihapus, 14 kelas A tetap, `dad_objects` 98 ([DAD_ORPHAN_RECONCILIATION.md](DAD_ORPHAN_RECONCILIATION.md) §6) |
+
+Sesudah semua langkah: 42 pendaftar (semua `pending`), 98 objek DAD, 2 akun dashboard, semua halaman publik 200. Belum diuji: membuka halaman Pendaftar DAD dengan akun ber-role **admin** (bukan superadmin), dan membuat akun baru lewat Dashboard → Pengguna (keduanya menulis atau butuh login akun lain).
