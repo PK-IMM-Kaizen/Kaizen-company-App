@@ -67,7 +67,7 @@ Sumber temuan: [SECURITY_AUDIT.md](SECURITY_AUDIT.md) (KZN-01…18), [SECURITY_R
 | O10 | Alur produksi B1–B5 belum diuji (buka DAD, insert service role, ubah status, hapus) | Low | Lulus di lokal; diuji saat DAD dibuka berikutnya |
 | O11 (KZN-17) | API key masih format JWT legacy | Info | Tidak bocor; migrasi ke key baru = rotasi kredensial, butuh persetujuan |
 | O12 (KZN-18) | Preview menerima `SUPABASE_SERVICE_ROLE_KEY` produksi | ~~High~~ **Diperbaiki** | Diverifikasi di Vercel 29 Des 2026: service role key dan anon key bertarget Production + Preview; URL hanya Production. Target Preview dihapus dari `SUPABASE_SERVICE_ROLE_KEY` (08:58 UTC, nilai tidak diubah, tanpa redeploy). Berlaku mulai deployment berikutnya. Preview kini tidak punya kredensial yang melewati RLS |
-| O15 | `LOGIN_GUARD_SECRET` tidak diset di Vercel; HMAC login guard dan tiket DAD memakai service role key sebagai secret (`src/lib/loginGuard.ts:56`) | Low | Usulan: secret acak khusus Production (memicu redeploy, cookie guard lama tidak berlaku) |
+| O15 | `LOGIN_GUARD_SECRET` tidak diset; HMAC login guard dan tiket DAD memakai service role key | ~~Low~~ **Diperbaiki** | PR #2 (merge `3b9a6b2`, 29 Des 2026 09:27 UTC). Lihat §8 |
 | O13 (S10) | Kolom `profiles.superadmin` tidak dipakai | Info | Tidak berdampak |
 | O14 (S11) | Riwayat migrasi tidak tercatat di `supabase_migrations` | Info | Efek diverifikasi manual (§1) |
 
@@ -112,7 +112,7 @@ Sumber temuan: [SECURITY_AUDIT.md](SECURITY_AUDIT.md) (KZN-01…18), [SECURITY_R
 
 7. Isi `admin_name` log dari trigger server, bukan dari browser (O6).
 8. Batas ukuran dan MIME untuk bucket konten (O8); hapus gambar konten saat barisnya dihapus (O9).
-9. Set `LOGIN_GUARD_SECRET` khusus Production (O15). Sesudah deployment Production berikutnya, cek login dashboard dan halaman Pendaftar DAD (membuktikan service role key tetap utuh sesudah O12).
+9. ~~Set `LOGIN_GUARD_SECRET` khusus Production (O15)~~ Selesai, §8.
 10. Rotasi ke API key baru Supabase saat ada jendela pemeliharaan, dengan persetujuan (O11).
 11. Hapus kolom `profiles.superadmin` dan mulai memakai riwayat migrasi CLI (O13, O14).
 
@@ -122,3 +122,17 @@ Sumber temuan: [SECURITY_AUDIT.md](SECURITY_AUDIT.md) (KZN-01…18), [SECURITY_R
 - Konfigurasi Vercel (environment preview, variabel) tidak diperiksa.
 - Log Supabase di luar 24 jam tidak tersedia.
 - Tidak ada pengujian aktif atau eksploitasi terhadap produksi.
+
+## 8. Penutupan O15 (29 Des 2026)
+
+| Langkah | Hasil |
+|---|---|
+| Kode | PR #2: HMAC `signToken`/`verifyToken` hanya dari `LOGIN_GUARD_SECRET`; tanpa secret, guard login memakai secret sementara per instance dan menulis satu peringatan di log production; `/api/dad/register` menolak 503 di production. `.env.example` di-track (placeholder saja) |
+| Uji | `npm test` 36/0, `tsc`, `eslint` file terkait, `next build` lulus. Tes mutasi terisolasi: fallback lama, secret diabaikan, dan secret di-cache masing-masing digagalkan tes yang sesuai |
+| Vercel | `LOGIN_GUARD_SECRET` tipe Secret, target Production saja (diisi pengguna; nilai tidak dibaca). Preview tetap tanpa URL Supabase dan service role key (O12) |
+| Merge | `3b9a6b2` ke `main` (merge commit). Approval GitHub tidak bisa diberikan oleh akun penulis PR; `main` tanpa branch protection |
+| Deploy | Production `READY` dari `3b9a6b2` |
+| Validasi production | Beranda dan `/login` 200. Satu login gagal dengan email `.invalid.test`: cookie guard diset, 5 GET berturut-turut membaca `attemptsUsed 1, attemptsLeft 2`; cookie palsu ditolak (0). `POST /api/dad/register` tanpa data: 400 validasi, bukan 503 (secret terbaca). Dashboard dan Pendaftar DAD (role admin, sesi yang sudah ada): 42 pendaftar, 10/10 foto halaman 1 dari path UUID. Runtime log 30 menit: 0 error, tidak ada pesan secret kosong |
+| Belum diuji | Login admin baru dengan password (Claude tidak memasukkan password); sesi admin yang ada tetap berlaku sesudah deploy. Alur DAD `prepare`→`complete` (DAD tutup) |
+
+Preview tetap gagal build dengan `supabaseUrl is required`: keterbatasan isolasi O12 yang disengaja, bukan kegagalan production.
