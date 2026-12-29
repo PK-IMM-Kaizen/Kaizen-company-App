@@ -49,3 +49,6 @@ next-env.d.ts
 .env.production.local
 .env.local
 .env
+
+# Laporan keamanan internal (lihat docs/security/README.md). Jangan di-commit.
+docs/internal/
