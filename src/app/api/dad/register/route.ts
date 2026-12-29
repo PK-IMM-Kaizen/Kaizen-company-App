@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 import { NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getSupabaseAdmin } from '../../../../lib/supabase/admin'
-import { checkIpBurstRateLimit, getClientIp, signToken, verifySameOrigin, verifyToken } from '../../../../lib/loginGuard'
+import { checkIpBurstRateLimit, getClientIp, isGuardSecretConfigured, signToken, verifySameOrigin, verifyToken } from '../../../../lib/loginGuard'
 import {
     BUKTI_MIME_EXT,
     DAD_COMPLETE_LIMIT,
@@ -87,6 +87,11 @@ function readTicket(raw: unknown): Ticket | null {
 
 export async function POST(request: Request) {
     if (!verifySameOrigin(request)) return reply({ error: 'Permintaan tidak diizinkan.' }, 403)
+    // Tiket prepare→complete bisa jatuh ke instance berbeda: secret sementara akan menolaknya diam-diam.
+    if (process.env.NODE_ENV === 'production' && !isGuardSecretConfigured()) {
+        console.error('[api/dad/register] LOGIN_GUARD_SECRET belum diset; pendaftaran ditolak.')
+        return reply({ error: 'Pendaftaran belum dapat diproses. Silakan coba lagi.' }, 503)
+    }
 
     let body: Record<string, unknown>
     try {
