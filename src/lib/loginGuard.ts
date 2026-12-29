@@ -47,13 +47,26 @@ if (!globalForGuard.__kaizenBurstLimits) {
     globalForGuard.__kaizenBurstLimits = burstStore
 }
 
-// Never fall back to a public value (anon key) or a hard-coded string: anyone could forge the
-// guard cookie. Without a configured secret, use a random per-instance key (cookies then simply
-// stop validating across instances, which only weakens the lockout, never bypasses auth).
+// Never fall back to a public value (anon key), a hard-coded string, or another credential such
+// as the service role key (one leak or rotation would then hit both). Without LOGIN_GUARD_SECRET,
+// use a random per-instance key: guard cookies stop validating across instances, which only
+// weakens the lockout, never bypasses auth. DAD tickets refuse to use it in production
+// (see isGuardSecretConfigured).
 const ephemeralGuardSecret = crypto.randomBytes(32).toString('hex')
+let warnedMissingSecret = false
+
+export function isGuardSecretConfigured(): boolean {
+    return Boolean(process.env.LOGIN_GUARD_SECRET)
+}
 
 function getGuardSecret(): string {
-    return process.env.LOGIN_GUARD_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || ephemeralGuardSecret
+    const secret = process.env.LOGIN_GUARD_SECRET
+    if (secret) return secret
+    if (process.env.NODE_ENV === 'production' && !warnedMissingSecret) {
+        warnedMissingSecret = true
+        console.error('[loginGuard] LOGIN_GUARD_SECRET belum diset: memakai secret sementara per instance; lockout lewat cookie melemah.')
+    }
+    return ephemeralGuardSecret
 }
 
 // HMAC-signed, expiring JSON token ("<base64url payload>.<base64url sig>"). Used for the login

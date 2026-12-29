@@ -1,6 +1,7 @@
 // Unit test login guard. Jalankan: npm test  (Node 24 menjalankan file .ts langsung).
 import { test, mock, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import {
     MAX_LOGIN_ATTEMPTS,
     LOCKOUT_DURATION_MS,
@@ -10,6 +11,7 @@ import {
     checkIpBurstRateLimit,
     clearFailedAttempts,
     getLockoutStatus,
+    isGuardSecretConfigured,
     recordFailedAttempt,
     signToken,
     verifyToken,
@@ -131,4 +133,43 @@ test('rate limit per scope tidak saling mengganggu', () => {
     assert.equal(checkIpBurstRateLimit(ip).allowed, true)
     mock.timers.tick(599_000)
     assert.equal(checkIpBurstRateLimit(ip, opts).allowed, false)
+})
+
+// Sumber secret HMAC (O15): hanya LOGIN_GUARD_SECRET, tidak pernah service role key.
+const hmac = (secret, body) => crypto.createHmac('sha256', secret).update(body).digest('base64url')
+function setEnv(env) {
+    for (const [k, v] of Object.entries(env)) {
+        if (v === undefined) delete process.env[k]
+        else process.env[k] = v
+    }
+}
+function withEnv(env, fn) {
+    const saved = { LOGIN_GUARD_SECRET: process.env.LOGIN_GUARD_SECRET, SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY }
+    setEnv(env)
+    try { fn() } finally { setEnv(saved) }
+}
+
+test('secret: tanpa LOGIN_GUARD_SECRET, tanda tangan bukan HMAC service role key', () => {
+    withEnv({ LOGIN_GUARD_SECRET: undefined, SUPABASE_SERVICE_ROLE_KEY: 'service-key-uji' }, () => {
+        assert.equal(isGuardSecretConfigured(), false)
+        const [body, sig] = signToken({ exp: Date.now() + 1000 }).split('.')
+        assert.notEqual(sig, hmac('service-key-uji', body))
+    })
+})
+
+test('secret: LOGIN_GUARD_SECRET dipakai sebagai kunci HMAC', () => {
+    withEnv({ LOGIN_GUARD_SECRET: 'guard-uji-a', SUPABASE_SERVICE_ROLE_KEY: 'service-key-uji' }, () => {
+        assert.equal(isGuardSecretConfigured(), true)
+        const [body, sig] = signToken({ exp: Date.now() + 1000 }).split('.')
+        assert.equal(sig, hmac('guard-uji-a', body))
+    })
+})
+
+test('secret: token lama ditolak setelah LOGIN_GUARD_SECRET diganti', () => {
+    let t
+    withEnv({ LOGIN_GUARD_SECRET: 'guard-uji-a' }, () => {
+        t = signToken({ p: 'x', exp: Date.now() + 1000 })
+        assert.equal(verifyToken(t)?.p, 'x')
+    })
+    withEnv({ LOGIN_GUARD_SECRET: 'guard-uji-b' }, () => assert.equal(verifyToken(t), null))
 })
