@@ -1,6 +1,6 @@
 # V1 — Rename objek Storage DAD lama ke UUID
 
-Status 29 Des 2026: **tahap 1 (`copy`) dan tahap 2 (`apply`) selesai dan lulus (§7, §8); menunggu persetujuan tahap 3 (`cleanup`)**. Objek lama belum dihapus.
+Status 29 Des 2026: **V1 selesai.** Tahap 1 (`copy`), 2 (`apply`), dan 3 (`cleanup`) lulus (§7–§10). Tersisa: 14 objek kelas A tetap bernama lama (keputusan panitia); mapping dan backup lokal dipertahankan sampai V1 diterima.
 
 ## 1. Temuan
 
@@ -191,3 +191,30 @@ Bila perlu kembali: `rollback` (objek lama masih ada). Tahap 3 (`cleanup`) palin
 **Uji role admin (29 Des 2026, 07:33 UTC).** Login dilakukan sendiri oleh pengguna dengan akun ber-role admin ("AKSES: ADMIN BIDANG"). Halaman Pendaftar DAD tidak ditolak; 42 baris; modal detail 42/42: foto UUID 42/42 dan bukti UUID 42/42 termuat; semua foto tabel memakai path UUID. Tombol status, hapus, dan unduh tidak diklik. Sesudahnya: `pending=42`, sidik jari kolom lain tetap `3652be3a…`, 182 objek; satu-satunya entri `system_logs` baru adalah "Login Berhasil" dari login tersebut.
 
 **Ekspor CSV/ZIP (audit kode).** Path berasal dari baris DB yang dimuat ulang tiap halaman dibuka (`src/app/(admin)/dashboard/daftar-dad/page.tsx:155-182`); `storagePath()` meneruskan nama UUID apa adanya (`src/lib/dadExport.ts:25-31`); CSV dan ringkasan memakai `buktiExportPath()` (`dadExport.ts:40-41`); ZIP mengambil bukti dari signed URL path baru (`page.tsx:319-330,357-358`). Tidak ada nama lama yang di-hardcode. Tes `tests/dadExport.test.mjs` memakai path UUID polos. Halaman yang dibuka sebelum `apply` harus di-reload sebelum ekspor.
+
+## 9. Preflight tahap 3: `cleanup` (29 Des 2026, 08:21 UTC, baca saja)
+
+Lebih dari 1 jam sesudah `apply` (07:19:39 UTC). Skrip sha256 `9ec8fc9b06cea829…`, tidak berubah sejak diaudit.
+
+| Cek | Hasil |
+|---|---|
+| `verify` | `DB nilai lama: 0; DB path baru: 84; objek lama ada: 84; objek baru ada: 84; kesalahan: 0` |
+| Objek UUID vs backup (unduh ulang) | sha256 84/84, content-type 84/84 |
+| Backup | 84 entri, 84 file, sha256 rusak 0, cocok dengan mapping 84/84 |
+| DB | `foto_url` UUID 42, `bukti_pembayaran_path` UUID 42, rujukan nama lama 0, rujukan ke objek tidak ada 0; `pending=42`; sidik jari `3652be3a…` |
+| Storage | 182 objek DAD, 14 kelas A ada, bucket privat, 6 policy |
+| Target `cleanup` | 84 objek (42 `dad_photos`, 42 `dad_payments`), 84 unik, semua ada, semua bernama lama, 0 bernama UUID, 0 kelas A, 0 dirujuk DB, 41.131.146 byte. Target = `oldPath` tiap entri mapping |
+| Perkiraan sesudah `cleanup` | 98 objek DAD = 84 UUID + 14 kelas A (satu-satunya nama lama yang tersisa) |
+
+## 10. Hasil tahap 3: `cleanup` (29 Des 2026, 08:26 UTC)
+
+| Cek | Hasil |
+|---|---|
+| Eksekusi | `objek lama dihapus untuk 84 entri`, exit 0, 55 detik. Host `ujybcnivohugkynjatut`, skrip = `HEAD` (`9ec8fc9b06cea829…`) |
+| `verify` sesudah | `DB nilai lama: 0; DB path baru: 84; objek lama ada: 0; objek baru ada: 84; kesalahan: 0` |
+| Objek UUID vs backup | sha256 84/84, content-type 84/84 |
+| MCP | 98 objek DAD (49/49) = 84 UUID (41.131.146 byte) + 14 kelas A; nama lama selain kelas A 0; UUID tanpa rujukan 0; `foto_url`/`bukti` UUID 42/42; rujukan lama 0; rujukan ke objek tidak ada 0; `pending=42`; sidik jari `3652be3a…`; bucket privat; 6 policy; `is_dad_open` false |
+| Dashboard (role admin, reload penuh) | 42 baris; modal detail: foto 42/42 dan bukti 42/42 termuat dari path UUID; tombol aksi tidak diklik; tidak ada entri `system_logs` baru |
+| Backup lokal | 84 file `.bin` + `index.json` tetap ada; mapping tidak berubah |
+
+Pemulihan bila diperlukan: `restore --dir <v1-backup>` lalu `rollback` (diuji lokal).
