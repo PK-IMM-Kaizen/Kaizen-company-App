@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { createBrowserClient } from '@supabase/ssr'
+import { formatActivitySummary } from '../../../lib/accountAudit'
 import {
     Newspaper,
     FileEdit,
@@ -332,7 +333,7 @@ export default function DashboardOverviewPage() {
                                                         [{activity.module}]
                                                     </span>
                                                 )}
-                                                {activity.details || `${activity.action || ''} ${activity.target || ''}`}
+                                                {formatActivitySummary(activity)}
                                             </p>
                                         </div>
                                     ))}

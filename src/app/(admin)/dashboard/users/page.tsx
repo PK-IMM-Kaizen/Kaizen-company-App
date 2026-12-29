@@ -72,9 +72,10 @@ export default function UsersManagementPage() {
             const data = await res.json()
             if (!res.ok) throw new Error(data.error)
 
+            // warning: tindakan berhasil, tetapi log audit gagal ditulis (lihat api/users)
             Toast.fire({
-                icon: 'success',
-                title: editingUserId ? 'Data pengurus diperbarui!' : 'Akun pengurus berhasil dibuat!'
+                icon: data.warning ? 'warning' : 'success',
+                title: data.warning || (editingUserId ? 'Data pengurus diperbarui!' : 'Akun pengurus berhasil dibuat!')
             })
 
             setEmail('')
@@ -128,8 +129,9 @@ export default function UsersManagementPage() {
         try {
             const res = await fetch(`/api/users?id=${id}`, { method: 'DELETE' })
             if (!res.ok) throw new Error('Gagal menghapus pengguna')
+            const data = await res.json().catch(() => ({}))
 
-            Toast.fire({ icon: 'success', title: 'Akun berhasil dihapus.' })
+            Toast.fire({ icon: data.warning ? 'warning' : 'success', title: data.warning || 'Akun berhasil dihapus.' })
             fetchUsers()
         } catch (error) {
             Toast.fire({ icon: 'error', title: 'Gagal menghapus akun.' })
@@ -164,8 +166,8 @@ export default function UsersManagementPage() {
             if (!res.ok) throw new Error(data.error || 'Gagal mengubah status akun.')
 
             Toast.fire({
-                icon: 'success',
-                title: data.message || `Akun berhasil di${nextActive ? 'aktifkan' : 'nonaktifkan'}!`
+                icon: data.warning ? 'warning' : 'success',
+                title: data.warning || data.message || `Akun berhasil di${nextActive ? 'aktifkan' : 'nonaktifkan'}!`
             })
             fetchUsers()
         } catch (error) {
