@@ -80,7 +80,7 @@ Tidak ada policy yang menjadi lebih longgar. Semua perubahan mempersempit akses.
 
 Keempatnya aman dijalankan berulang dan tidak menghapus baris data. Rollback yang sudah diuji ada di `supabase/rollback/<versi>_down.sql`.
 
-**Uji lokal 28 Des 2026: 57 pass / 0 fail** (`bash supabase/tests/post_b/run.sh`, Docker `--network none`).
+**Uji lokal 29 Des 2026: 58 pass / 0 fail** (`bash supabase/tests/post_b/run.sh`, Docker `--network none`).
 
 - **Keadaan awal = produksi sekarang.** Fixture Migrasi B, lalu `handle_new_user` versi produksi, trigger `on_auth_user_created`, default privileges Supabase, Migrasi A, dan B.
 - **Pra-migrasi.** Uji mencatat temuannya memang nyata (6 uji). Contohnya: anon boleh EXECUTE `handle_new_user`, anon punya TRUNCATE, dan Simpan Pengaturan Web gagal dengan `22P02`.
@@ -95,7 +95,7 @@ Keempatnya aman dijalankan berulang dan tidak menghapus baris data. Rollback yan
   - Superadmin menyimpan `web_settings` dan `is_dad_open` dalam satu upsert.
   - Admin tidak bisa menulis `web_settings`.
   - Ditambah 13 uji `can_manage_dad` varian jsonb.
-- **Rollback 0500 → 0200.** Keadaannya identik dengan sebelum migrasi: policy, bucket, grant, index, fungsi, trigger, tipe kolom, baris, dan default privileges.
+- **Rollback 0500 → 0200.** Keadaannya identik dengan sebelum migrasi: policy, bucket, grant, index, fungsi, trigger, tipe kolom, baris, dan default privileges. Rollback 0500 menyalin `web_settings` ke `private.site_settings_rollback_backup` (tidak terbaca anon) sebelum menghapusnya dari tabel, jadi tidak ada data hilang.
 - **Regresi.** `supabase/tests/migration_b/run.sh` 152/0, dan `supabase/tests/rls/run.sh` AFTER 123/0 (memuat semua migrasi termasuk `…0500`).
 - **Batas.** Ini Postgres polos, bukan Supabase. PostgREST, Auth API, dan Storage API tidak ikut diuji. Staging tidak tersedia.
 
@@ -122,14 +122,7 @@ SQL: `supabase/migrations/20261228000500_site_settings_jsonb.sql`. Versi di file
 - **Data:** `false` menjadi `jsonb false`. Tidak ada data yang hilang. Saat ini hanya ada 1 baris.
 - **Lock:** `ACCESS EXCLUSIVE` sesaat pada tabel 1 baris. Request yang membaca pengaturan bisa tertunda beberapa milidetik.
 - **Dampak:** Pengaturan Web mulai bisa disimpan. Maintenance, pengumuman, dan "Akses Role Admin" mulai **benar-benar berlaku**, termasuk `can_manage_dad()`. Kalau superadmin mematikan halaman DAD untuk admin, admin langsung kehilangan akses data DAD. Itu memang tujuannya, tetapi perlu diberitahukan ke admin.
-- **Rollback:** hapus dulu baris non-boolean, karena konversi kembali ke boolean akan gagal untuk objek:
-  ```sql
-  begin;
-  delete from public.site_settings where jsonb_typeof(value) <> 'boolean';
-  alter table public.site_settings alter column value type boolean using (value #>> '{}')::boolean;
-  commit;
-  ```
-  Rollback ini menghapus `web_settings`, jadi termasuk operasi destruktif.
+- **Rollback:** `supabase/rollback/20261228000500_down.sql`. Baris non-boolean (`web_settings`) disalin ke `private.site_settings_rollback_backup` lalu dihapus dari tabel, karena objek tidak bisa dikonversi ke boolean. Tidak ada data hilang.
 - **Uji dulu di staging:**
   1. Simpan Pengaturan Web, lalu muat ulang dan pastikan nilainya tetap.
   2. Aktifkan maintenance `/daftar-dad`, lalu pastikan `/api/dad/register` menolak.
@@ -201,7 +194,7 @@ Status per 28 Desember 2026. "Selesai" hanya dipakai untuk hal yang sudah terbuk
 | 4 | Migrasi `…0300` (S7), uji lokal lulus (§2) | — (boleh sebelum atau sesudah B) | Ya, `supabase/rollback/20261228000300_down.sql` (tidak disarankan) |
 | 5 | Migrasi `…0200` (S1, S6), uji lokal lulus (§2) | Langkah 1 | Ya, `supabase/rollback/20261228000200_down.sql` (diuji) |
 | 6 | Migrasi `…0400` (S9), uji lokal lulus (§2) | — | Ya, `supabase/rollback/20261228000400_down.sql` (diuji) |
-| 7 | S4: migrasi `…0500`, uji lokal lulus (§2). Staging tidak tersedia, jadi uji staging §3.2 diganti uji pasca-deploy di produksi | Langkah 2, admin sudah diberi tahu | Ya, `supabase/rollback/20261228000500_down.sql`, destruktif untuk `web_settings` |
+| 7 | S4: migrasi `…0500`, uji lokal lulus (§2). Staging tidak tersedia, jadi uji staging §3.2 diganti uji pasca-deploy di produksi | Langkah 2, admin sudah diberi tahu | Ya, `supabase/rollback/20261228000500_down.sql`, `web_settings` dibackup |
 | 8 | Bersihkan file DAD tanpa rujukan (S5): [DAD_ORPHAN_RECONCILIATION.md](DAD_ORPHAN_RECONCILIATION.md) | Keputusan panitia §4 dokumen itu | **Tidak bisa dibatalkan** |
 | 8a | V1: rename objek lama ke UUID: [DAD_STORAGE_RENAME_V1.md](DAD_STORAGE_RENAME_V1.md) | Langkah 8 | Ya sampai `cleanup` (mode `rollback`). `cleanup` tidak bisa dibatalkan |
 | 9 | Jalankan ulang audit read-only | Semua langkah di atas | — |
@@ -244,9 +237,11 @@ Status yang dipakai:
 | S4: `site_settings` jsonb | READY FOR PRODUCTION APPROVAL | `…0500`, rollback | §2: 6 uji + 13 uji jsonb. Di produksi Simpan Pengaturan Web masih gagal | Beri tahu admin, jalankan, lalu uji §3.2 di produksi |
 | Auth: sign-up dan leaked password | READY FOR PRODUCTION APPROVAL | §4 | `disable_signup: false` di produksi. Kode tidak memakai sign-up | Ubah di Dashboard. Leaked password mungkin butuh paket Pro (**Pending Decision**) |
 | S5: 71 file tanpa rujukan | BLOCKED (keputusan panitia) | DAD_ORPHAN_RECONCILIATION.md | 4 kelas, angka diverifikasi MCP | Keputusan §4 dokumen itu |
-| V1: nama objek berisi nama | READY FOR PRODUCTION APPROVAL, setelah S5 | `scripts/dad-rename-objects.mjs`, DAD_STORAGE_RENAME_V1.md | `tests/dadRename.test.mjs` 7/0, tes mutasi 2/2 | Belum pernah diuji ke Storage sungguhan (tidak ada staging) |
+| V1: nama objek berisi nama | READY FOR PRODUCTION APPROVAL, setelah S5 | `scripts/dad-rename-objects.mjs`, DAD_STORAGE_RENAME_V1.md | `tests/dadRename.test.mjs` 7/0, tes mutasi 2/2, `supabase/tests/storage_v1/run.sh` 15/15 ke Storage API lokal | Jalankan setelah S5 |
 | §7.6 kelompok B | Lihat §7.6 | — | — | — |
 | Staging | BLOCKED (tidak ada) | — | `.env.local` hanya untuk project produksi; tidak ada `supabase/config.toml` | Opsional: Supabase branch atau project uji |
+
+Paket eksekusi langkah demi langkah, dengan SQL verifikasi dan kriteria PASS/FAIL: [PRODUCTION_RUNBOOK_POST_B.md](PRODUCTION_RUNBOOK_POST_B.md).
 
 Urutan yang disarankan:
 
