@@ -52,3 +52,6 @@ next-env.d.ts
 
 # Laporan keamanan internal (lihat docs/security/README.md). Jangan di-commit.
 docs/internal/
+
+# manifest audit operasional (berisi ID objek Production): simpan di luar repository
+supabase/audit/*manifest*.json
