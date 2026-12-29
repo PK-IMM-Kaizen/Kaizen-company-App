@@ -39,6 +39,10 @@ create trigger system_logs_set_actor
 -- Fungsi yang sudah ada tidak berubah. Default milik supabase_admin tidak bisa diubah pengguna.
 alter default privileges for role postgres revoke execute on functions from public;
 alter default privileges for role postgres in schema public revoke execute on functions from anon, authenticated;
+-- Produksi juga punya default ACL postgres di schema storage (anon, authenticated, service_role; cek read-only
+-- 29 Des 2026). postgres kini tidak punya CREATE di storage, tetapi aturan ini tetap dicabut agar tidak aktif
+-- bila hak itu berubah. service_role tetap. Fungsi internal Storage milik supabase_storage_admin, jadi tidak terdampak.
+alter default privileges for role postgres in schema storage revoke execute on functions from anon, authenticated;
 
 -- O8: batas ukuran dan MIME untuk bucket konten publik (berlaku untuk upload baru).
 -- File terbesar yang ada 4,8 MB; semua jpeg/png (cek read-only 29 Des 2026). SVG sengaja tidak diizinkan.
