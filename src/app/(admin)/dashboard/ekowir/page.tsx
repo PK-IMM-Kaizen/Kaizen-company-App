@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Plus, Edit2, Trash2, ArrowLeft, Search, Image as ImageIcon, Tag, RefreshCw, Clock, Package, AlertTriangle } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
+import { publicObjectPaths } from '../../../../lib/storageObjects'
 import Swal from 'sweetalert2'
 
 type ViewMode = 'list' | 'create' | 'edit'
@@ -215,8 +216,15 @@ export default function AdminEkowirPage() {
 
     const handleDelete = async (id: string) => {
         try {
+            const target = items.find(p => p.id === id)
             const { error } = await supabase.from('products').delete().eq('id', id)
             if (error) throw error
+            // File tidak dipakai baris lain (dicek 29 Des 2026); gagal hapus file tidak membatalkan hapus baris.
+            const paths = publicObjectPaths('ekowir_images', [target?.image])
+            if (paths.length) {
+                const { error: removeError } = await supabase.storage.from('ekowir_images').remove(paths)
+                if (removeError) console.warn('Gagal menghapus file:', removeError.message)
+            }
 
             setItems(prev => prev.filter(p => p.id !== id))
             setDeleteId(null)
