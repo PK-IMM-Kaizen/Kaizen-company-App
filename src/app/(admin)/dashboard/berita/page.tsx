@@ -20,6 +20,7 @@ import {
     ChevronRight
 } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
+import { publicObjectPaths } from '../../../../lib/storageObjects'
 import Swal from 'sweetalert2'
 
 export interface AppNewsItem {
@@ -390,6 +391,12 @@ export default function AdminBeritaPage() {
 
             const { error } = await supabase.from('news').delete().eq('id', id)
             if (error) throw error
+            // File tidak dipakai baris lain (dicek 29 Des 2026); gagal hapus file tidak membatalkan hapus baris.
+            const paths = publicObjectPaths('news_images', [itemToDelete?.cover, ...(itemToDelete?.gallery ?? [])])
+            if (paths.length) {
+                const { error: removeError } = await supabase.storage.from('news_images').remove(paths)
+                if (removeError) console.warn('Gagal menghapus file:', removeError.message)
+            }
 
             setNews(prev => prev.filter(n => n.id !== id))
             setDeleteId(null)
