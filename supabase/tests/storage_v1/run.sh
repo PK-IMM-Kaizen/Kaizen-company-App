@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Uji V1 (scripts/dad-rename-objects.mjs) ke Storage API dan PostgREST Supabase sungguhan, lokal.
+# Uji V1 (scripts/dad-rename-objects.mjs) dan S5 (scripts/dad-orphan-delete.mjs) ke Storage API dan PostgREST Supabase sungguhan, lokal.
 #   bash supabase/tests/storage_v1/run.sh
 # Butuh image lokal public.ecr.aws/supabase/storage-api:v1.112.34 dan postgrest:v16.8.
 # Network Docker sendiri; port hanya di 127.0.0.1; semua container dihapus di akhir.
@@ -30,3 +30,4 @@ docker run -d --name "$PR" --network "$NET" -p "127.0.0.1:$RP:3000" \
 for i in $(seq 1 60); do curl -fs "http://127.0.0.1:$SP/status" >/dev/null 2>&1 && curl -fs "http://127.0.0.1:$RP/" >/dev/null 2>&1 && break; sleep 2; done
 curl -fs "http://127.0.0.1:$SP/status" >/dev/null || { echo "storage-api tidak siap"; docker logs "$ST" 2>&1 | tail -20; exit 1; }
 cd "$ROOT" && node supabase/tests/storage_v1/v1_e2e.mjs "http://127.0.0.1:$SP" "http://127.0.0.1:$RP" "$SECRET"
+node supabase/tests/storage_v1/s5_e2e.mjs "http://127.0.0.1:$SP" "http://127.0.0.1:$RP" "$SECRET"

@@ -1,0 +1,510 @@
+{
+ "generated": "2026-12-29T03:35:28Z",
+ "source": "MCP read-only: storage.objects + public.dad_registrations (kueri DAD_ORPHAN_RECONCILIATION.md \u00a73)",
+ "note": "Tanpa nama objek. slug_no = nomor urut slug, bukan identitas.",
+ "counts": {
+  "A": 14,
+  "B-admin": 45,
+  "B-anon": 9,
+  "C": 3
+ },
+ "objects": [
+  {
+   "kelas": "A",
+   "bucket": "dad_payments",
+   "id": "9a8874b7-b0f6-4eb1-918a-ec3afc07462b",
+   "size": 72622,
+   "slug_no": 2
+  },
+  {
+   "kelas": "A",
+   "bucket": "dad_photos",
+   "id": "6b11b440-1ede-4ae8-8457-545314c69a9b",
+   "size": 107662,
+   "slug_no": 2
+  },
+  {
+   "kelas": "A",
+   "bucket": "dad_payments",
+   "id": "da35c6dd-815d-4100-b9f9-ac81a383d891",
+   "size": 523693,
+   "slug_no": 5
+  },
+  {
+   "kelas": "A",
+   "bucket": "dad_photos",
+   "id": "8a932247-0c17-40c3-b934-eb8de42549d3",
+   "size": 88028,
+   "slug_no": 5
+  },
+  {
+   "kelas": "A",
+   "bucket": "dad_payments",
+   "id": "2efb0d88-5ba7-422f-bfe8-555a0e84041f",
+   "size": 580416,
+   "slug_no": 7
+  },
+  {
+   "kelas": "A",
+   "bucket": "dad_payments",
+   "id": "f12033fd-a1ff-4676-93a6-826722804a81",
+   "size": 580416,
+   "slug_no": 7
+  },
+  {
+   "kelas": "A",
+   "bucket": "dad_photos",
+   "id": "d7e52032-89ae-4a97-9f15-e5080889e20e",
+   "size": 1518860,
+   "slug_no": 7
+  },
+  {
+   "kelas": "A",
+   "bucket": "dad_photos",
+   "id": "f1005dc7-e26f-494b-a858-84a10e326797",
+   "size": 1518860,
+   "slug_no": 7
+  },
+  {
+   "kelas": "A",
+   "bucket": "dad_payments",
+   "id": "e1c93296-62e5-4404-95e6-a5e21897f4eb",
+   "size": 89260,
+   "slug_no": 9
+  },
+  {
+   "kelas": "A",
+   "bucket": "dad_photos",
+   "id": "a30d38f3-d2d9-4603-89aa-ab185bb8af8c",
+   "size": 182542,
+   "slug_no": 9
+  },
+  {
+   "kelas": "A",
+   "bucket": "dad_payments",
+   "id": "1c61f727-641f-4029-b539-e3ca18ef3487",
+   "size": 82615,
+   "slug_no": 10
+  },
+  {
+   "kelas": "A",
+   "bucket": "dad_photos",
+   "id": "85888013-06c2-45b0-96ac-ecefca0414c2",
+   "size": 69881,
+   "slug_no": 10
+  },
+  {
+   "kelas": "A",
+   "bucket": "dad_payments",
+   "id": "608da744-ea3a-4a30-9bdd-616dc165faa7",
+   "size": 82076,
+   "slug_no": 14
+  },
+  {
+   "kelas": "A",
+   "bucket": "dad_photos",
+   "id": "9936e8f8-4e32-4a8a-b2e5-a2153bd88a89",
+   "size": 449687,
+   "slug_no": 14
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "f1e0e64c-ff12-4b01-b264-b19d4e513cce",
+   "size": 101602,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "38899e08-5f83-4bbd-9b5c-4b85dd2bf4b3",
+   "size": 101602,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "c68b8852-4266-4e08-9796-c75b0e3751b3",
+   "size": 101602,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "8a842817-5ee4-4b20-b499-0f16397e64da",
+   "size": 101602,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "828908bf-2ff7-4f3f-8e72-80780dda6261",
+   "size": 101602,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "b1c9120e-6208-4f9d-9f4f-9dfddf4c4ded",
+   "size": 101602,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "0bc44a74-ad03-409e-8f18-ae989c4087d0",
+   "size": 101602,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "f1815cd2-f224-42a3-b696-cb4e0f9459bf",
+   "size": 101602,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "34c6a1be-d8d6-4b39-8b31-0e4e832a5d37",
+   "size": 101602,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "c9de1248-37d8-4c82-9e72-cf24394a7b44",
+   "size": 405723,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "a204c3d0-3dd5-4340-8d80-fd4dff7199c5",
+   "size": 101602,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "99dc37a3-228a-4b62-bd09-73747b3fe512",
+   "size": 101602,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "a047cc85-666f-4168-a4bf-6787a6e532ed",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "d0925e37-c260-4a3f-8176-e3def8bd1cca",
+   "size": 119781,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "0351a7e7-ec17-4228-8a9c-d012f248f41c",
+   "size": 119781,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "b423c6be-71b4-4211-aaab-a4c4f5a027bf",
+   "size": 119781,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "0431aea9-098c-4f29-97c5-2202d0c6df81",
+   "size": 119781,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "ffa0fee1-ce57-4540-8380-574934b4f793",
+   "size": 119781,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "fd81a4e5-5634-4761-be68-e44851809c62",
+   "size": 119781,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "e03a17e6-e3bc-4999-90cf-f80f0d19ed39",
+   "size": 119781,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "da2d5b0f-42fc-4df2-8dfb-0a50d7b438ef",
+   "size": 119781,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "e1afc0af-6183-4b85-8bfe-741706200358",
+   "size": 2709123,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "c78e9ab9-d409-4995-8a1b-eb1630cb8bbc",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "11e4a328-3186-4fd2-9d1e-12411cdb2d43",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "49dc42df-4983-4a34-910a-0614fc92ccef",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "cd2855dd-c031-4fc3-80ca-34bee4257cf7",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "97b40227-284f-45d5-8110-64dd89fdf7f0",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "203a55e4-72a6-43d9-a6d3-1809d0447a85",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "a2d409e1-51df-4cc1-9aa2-905e48b7466c",
+   "size": 41661,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "82bfbc31-9c0c-430c-b8c5-59693db564ea",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "65857653-c231-461f-bbad-db5b8f0aa7d0",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "e356d6bd-e58c-4292-aeef-94df3ff28855",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "01b39466-e327-4520-b662-51a78b62c8cd",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "0ffc6e41-e785-4808-87bb-7c9177859162",
+   "size": 2709123,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "f3006dcd-01e0-45d9-8f75-0d02ea6057d0",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "31a89c14-5cc2-4e3e-abb0-5e0715d02f52",
+   "size": 101602,
+   "slug_no": 6
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "79574518-599e-4b8e-b5d8-7ef9fe873867",
+   "size": 41661,
+   "slug_no": 6
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "9588dc76-488e-4e9f-ae73-96ed83287e2e",
+   "size": 101602,
+   "slug_no": 11
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "fde170aa-57db-4737-82dc-7b42066771ec",
+   "size": 50760,
+   "slug_no": 11
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "5f63c215-5466-4782-ba4c-c0ff9628ca3f",
+   "size": 101602,
+   "slug_no": 12
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "e3f99108-7446-486a-abad-eba34f314153",
+   "size": 50760,
+   "slug_no": 12
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "83011080-3b61-4576-ac33-85e6159f93ac",
+   "size": 101602,
+   "slug_no": 13
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_payments",
+   "id": "9ddded7c-dc14-4dea-9feb-1591d25e4c04",
+   "size": 101602,
+   "slug_no": 13
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "925b79ae-f661-4bfd-942b-58633a6bfd81",
+   "size": 50760,
+   "slug_no": 13
+  },
+  {
+   "kelas": "B-admin",
+   "bucket": "dad_photos",
+   "id": "722ee446-05c7-44c0-bd51-9dabcb995da1",
+   "size": 50760,
+   "slug_no": 13
+  },
+  {
+   "kelas": "B-anon",
+   "bucket": "dad_payments",
+   "id": "85c6e2ff-4f36-4688-ba74-15f1d0f38258",
+   "size": 2748498,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-anon",
+   "bucket": "dad_photos",
+   "id": "bc738fca-9711-4a9e-aca0-8d4452d6f5f6",
+   "size": 2709123,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-anon",
+   "bucket": "dad_photos",
+   "id": "f6590440-0a3b-4e3c-ad33-758676161ab6",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-anon",
+   "bucket": "dad_photos",
+   "id": "36ad9662-bd57-4560-afe0-6d8b36846d2e",
+   "size": 50760,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-anon",
+   "bucket": "dad_photos",
+   "id": "a0a0b4cf-3397-41fd-8004-8995bfb19678",
+   "size": 132412,
+   "slug_no": 1
+  },
+  {
+   "kelas": "B-anon",
+   "bucket": "dad_payments",
+   "id": "5912c54d-e735-4685-b6e2-23ec76bee3d4",
+   "size": 178598,
+   "slug_no": 3
+  },
+  {
+   "kelas": "B-anon",
+   "bucket": "dad_photos",
+   "id": "d7cbd425-fe12-4d3b-9ee7-3bbe7b870d6c",
+   "size": 404899,
+   "slug_no": 3
+  },
+  {
+   "kelas": "B-anon",
+   "bucket": "dad_payments",
+   "id": "6bec32ce-a15d-4aa1-b611-acb0b94e03a3",
+   "size": 267361,
+   "slug_no": 8
+  },
+  {
+   "kelas": "B-anon",
+   "bucket": "dad_photos",
+   "id": "4e119766-7e65-4483-826d-1acb3047110d",
+   "size": 41661,
+   "slug_no": 8
+  },
+  {
+   "kelas": "C",
+   "bucket": "dad_photos",
+   "id": "1263525b-a6ba-4c2e-a3b6-4781cc349ccc",
+   "size": 287482,
+   "slug_no": 4
+  },
+  {
+   "kelas": "C",
+   "bucket": "dad_photos",
+   "id": "1413b703-a5b7-402f-985c-aebd9d70d7ba",
+   "size": 287482,
+   "slug_no": 4
+  },
+  {
+   "kelas": "C",
+   "bucket": "dad_photos",
+   "id": "b8445db8-2d39-4c30-8723-1de8e78862ed",
+   "size": 50760,
+   "slug_no": 4
+  }
+ ]
+}
