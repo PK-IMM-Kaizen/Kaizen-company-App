@@ -2,9 +2,12 @@
 // PostgREST lokal (dijalankan oleh run.sh). Tidak pernah memakai URL atau key produksi.
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { StorageClient } from '@supabase/storage-js'
 import { PostgrestClient } from '@supabase/postgrest-js'
-import { planRenames, apply, rollback, cleanup, supabaseIo } from '../../../scripts/dad-rename-objects.mjs'
+import { planRenames, verify, copyObjects, backupOld, apply, rollback, cleanup, restoreOld, supabaseIo } from '../../../scripts/dad-rename-objects.mjs'
 
 const [storageUrl, restUrl, secret] = process.argv.slice(2)
 assert.match(storageUrl, /^http:\/\/127\.0\.0\.1:/); assert.match(restUrl, /^http:\/\/127\.0\.0\.1:/)
@@ -70,12 +73,27 @@ await ok('rollback: salinan baru terhapus, objek lama utuh', async () => {
 })
 
 ;({ entries } = planRenames(await rows()))
-await ok('cleanup sebelum apply ditolak, tidak ada yang terhapus', async () => {
-    await assert.rejects(cleanup(io, entries), /belum memakai path baru/); assert.equal((await list('dad_photos')).length, 3)
+const dir = mkdtempSync(join(tmpdir(), 'v1-e2e-'))
+// Alur bertahap seperti produksi: verify -> copy -> backup -> apply(copy:false) -> cleanup -> restore -> rollback.
+await ok('verify: 4 entri, DB nilai lama 4, objek lama 4, objek baru 0, tanpa kesalahan', async () => {
+    const r = await verify(io, entries)
+    assert.deepEqual({ ...r, errors: r.errors.length }, { entries: 4, dbOld: 4, dbNew: 0, oldPresent: 4, newPresent: 0, errors: 0 })
 })
-await apply(io, entries)
+await ok('apply(copy:false) sebelum copy ditolak; DB tidak berubah', async () => {
+    await assert.rejects(apply(io, entries, undefined, { copy: false }), /jalankan copy dulu/); assert.deepEqual(await rows(), before)
+})
+await ok('copy: 4/4 sha256 cocok; DB tidak berubah', async () => {
+    assert.equal(await copyObjects(io, entries), 4); assert.deepEqual(await rows(), before)
+})
+await ok('cleanup tanpa backup ditolak, tidak ada yang terhapus', async () => {
+    await assert.rejects(cleanup(io, entries, dir)); assert.equal((await list('dad_photos')).length, 5)
+})
+await ok('backup: 4 file dengan sha256', async () => assert.equal(await backupOld(io, entries, dir), 4))
+await ok('apply(copy:false): 4/4 tanpa menyalin ulang', async () => {
+    assert.equal(await apply(io, entries, undefined, { copy: false }), 4); assert.equal((await list('dad_photos')).length, 5)
+})
 await ok('cleanup: objek lama yang dirujuk terhapus; orphan tidak disentuh', async () => {
-    assert.equal(await cleanup(io, entries), 4)
+    assert.equal(await cleanup(io, entries, dir), 4)
     const photos = await list('dad_photos'); const pays = await list('dad_payments')
     assert.deepEqual(photos.filter(n => /^\d{13}-/.test(n)), ['1700000000002-orphan.jpg'])
     assert.equal(pays.filter(n => /^\d{13}-/.test(n)).length, 0)
@@ -84,4 +102,19 @@ await ok('cleanup: objek lama yang dirujuk terhapus; orphan tidak disentuh', asy
 await ok('sesudah cleanup: file baru tetap terbaca', async () => {
     for (const e of entries) assert.deepEqual(await download(e.bucket, e.newPath), files[`${e.bucket}/${e.oldPath}`])
 })
+await ok('pasca-cleanup: rollback ditolak sebelum restore; DB tidak berubah', async () => {
+    const now = await rows(); await assert.rejects(rollback(io, entries), /jalankan restore dulu/); assert.deepEqual(await rows(), now)
+})
+await ok('restore + rollback: DB, nama, isi, dan content-type kembali seperti awal', async () => {
+    assert.equal(await restoreOld(io, entries, dir), 4)
+    assert.equal(await rollback(io, entries), 4)
+    assert.deepEqual(await rows(), before)
+    assert.deepEqual(await list('dad_photos'), ['1700000000000-uji satu.JPG', '1700000000001-uji-dua.png', '1700000000002-orphan.jpg'])
+    assert.deepEqual(await list('dad_payments'), ['1700000000000-uji-satu.pdf', '1700000000001-uji-dua.jpeg'])
+    for (const e of entries) {
+        assert.deepEqual(await download(e.bucket, e.oldPath), files[`${e.bucket}/${e.oldPath}`])
+        assert.equal((await sb.storage.from(e.bucket).info(e.oldPath)).data.contentType, mime(e.oldPath))
+    }
+})
+rmSync(dir, { recursive: true, force: true })
 console.log(`TOTAL: ${pass} pass`)
