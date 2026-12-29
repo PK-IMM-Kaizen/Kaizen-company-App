@@ -66,7 +66,8 @@ Sumber temuan: [SECURITY_AUDIT.md](SECURITY_AUDIT.md) (KZN-01…18), [SECURITY_R
 | O9 (A5) | Gambar konten tertinggal saat baris dihapus | Low | Bukan data pribadi |
 | O10 | Alur produksi B1–B5 belum diuji (buka DAD, insert service role, ubah status, hapus) | Low | Lulus di lokal; diuji saat DAD dibuka berikutnya |
 | O11 (KZN-17) | API key masih format JWT legacy | Info | Tidak bocor; migrasi ke key baru = rotasi kredensial, butuh persetujuan |
-| O12 (KZN-18) | Preview deployment mungkin memakai data produksi | Info | Belum diverifikasi |
+| O12 (KZN-18) | Preview menerima `SUPABASE_SERVICE_ROLE_KEY` produksi | ~~High~~ **Diperbaiki** | Diverifikasi di Vercel 29 Des 2026: service role key dan anon key bertarget Production + Preview; URL hanya Production. Target Preview dihapus dari `SUPABASE_SERVICE_ROLE_KEY` (08:58 UTC, nilai tidak diubah, tanpa redeploy). Berlaku mulai deployment berikutnya. Preview kini tidak punya kredensial yang melewati RLS |
+| O15 | `LOGIN_GUARD_SECRET` tidak diset di Vercel; HMAC login guard dan tiket DAD memakai service role key sebagai secret (`src/lib/loginGuard.ts:56`) | Low | Usulan: secret acak khusus Production (memicu redeploy, cookie guard lama tidak berlaku) |
 | O13 (S10) | Kolom `profiles.superadmin` tidak dipakai | Info | Tidak berdampak |
 | O14 (S11) | Riwayat migrasi tidak tercatat di `supabase_migrations` | Info | Efek diverifikasi manual (§1) |
 
@@ -82,6 +83,7 @@ Sumber temuan: [SECURITY_AUDIT.md](SECURITY_AUDIT.md) (KZN-01…18), [SECURITY_R
 | Backup V1/S5 dan mapping di laptop | Satu-satunya jalan pemulihan; memuat data pribadi tanpa enkripsi tambahan. Dipertahankan atas instruksi pengguna |
 | `restore`/`rollback` hanya diuji lokal | Pengujian di produksi berarti mengubah data |
 | Tab dashboard lama memegang path lama | Hilang sesudah reload |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` tetap bertarget Preview | Diputuskan pengguna 29 Des 2026. Key publik (ada di bundle browser), dibatasi RLS; Preview tidak punya URL Supabase. UI Vercel menolak mengubah target variabel Secret berawalan `NEXT_PUBLIC_` tanpa membuat ulang variabel |
 | Header IP (`x-forwarded-for`) | Aman di Vercel (N6) |
 
 ## 5. Keputusan yang menunggu
@@ -110,7 +112,7 @@ Sumber temuan: [SECURITY_AUDIT.md](SECURITY_AUDIT.md) (KZN-01…18), [SECURITY_R
 
 7. Isi `admin_name` log dari trigger server, bukan dari browser (O6).
 8. Batas ukuran dan MIME untuk bucket konten (O8); hapus gambar konten saat barisnya dihapus (O9).
-9. Verifikasi environment preview Vercel tidak memakai kunci produksi (O12).
+9. Set `LOGIN_GUARD_SECRET` khusus Production (O15). Sesudah deployment Production berikutnya, cek login dashboard dan halaman Pendaftar DAD (membuktikan service role key tetap utuh sesudah O12).
 10. Rotasi ke API key baru Supabase saat ada jendela pemeliharaan, dengan persetujuan (O11).
 11. Hapus kolom `profiles.superadmin` dan mulai memakai riwayat migrasi CLI (O13, O14).
 
