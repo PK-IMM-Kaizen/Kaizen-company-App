@@ -17,11 +17,8 @@
 -- Aman dijalankan berulang: tidak melakukan apa pun bila kolom sudah jsonb.
 -- Bergantung pada 20261228000100 (can_manage_dad versi to_jsonb).
 --
--- Rollback (destruktif untuk baris non-boolean seperti web_settings):
---   begin;
---   delete from public.site_settings where jsonb_typeof(value) <> 'boolean';
---   alter table public.site_settings alter column value type boolean using (value #>> '{}')::boolean;
---   commit;
+-- Rollback: supabase/rollback/20261228000500_down.sql (baris non-boolean dibackup ke
+-- private.site_settings_rollback_backup sebelum kolom dikembalikan ke boolean).
 -- =============================================================================
 
 begin;

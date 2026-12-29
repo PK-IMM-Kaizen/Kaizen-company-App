@@ -54,14 +54,16 @@ for m in $NEW; do q rb -f "/m/$m.sql"; done
 q rb -c "insert into public.site_settings (key, value) values ('web_settings', '{\"adminPages\":{}}')"
 for m in $(echo $NEW | tr ' ' '\n' | sort -r); do echo "-> rollback ${m%%_*}"; q rb -f "/rb/${m%%_*}_down.sql"; done
 signup rb 00000000-0000-0000-0000-0000000000b3
+RBBAK="$(q rb -At -c "select key || '=' || value::text || '|anon:' || has_table_privilege('anon', 'private.site_settings_rollback_backup', 'select') from private.site_settings_rollback_backup")"
 RBROLE="$(q rb -At -c "select coalesce(role, '<null>') from public.profiles where id = '00000000-0000-0000-0000-0000000000b3'")"
 POST="$(q rb -f /h/95_snapshot.sql)"
 DIFF="$(diff <(echo "$PRE") <(echo "$POST") || true)"
 echo "${DIFF:-<tidak ada perbedaan>}"
 if [ -z "$DIFF" ]; then RB1="PASS | rollback: keadaan identik dengan produksi sebelum 0200-0500"; else RB1="FAIL | rollback: keadaan berbeda (lihat diff)"; fi
 if [ "$RBROLE" = "<null>" ]; then RB2="PASS | rollback 0200: sign-up tetap role null (guard)"; else RB2="FAIL | rollback 0200: role sign-up = $RBROLE"; fi
-echo "$RB1"; echo "$RB2"
+if [ "$RBBAK" = 'web_settings={"adminPages": {}}|anon:false' ]; then RB3="PASS | rollback 0500: web_settings dibackup ke private, tidak terbaca anon"; else RB3="FAIL | rollback 0500: backup = $RBBAK"; fi
+echo "$RB1"; echo "$RB2"; echo "$RB3"
 
-ALL="$MAIN"$'\n'"$RB1"$'\n'"$RB2"
+ALL="$MAIN"$'\n'"$RB1"$'\n'"$RB2"$'\n'"$RB3"
 echo; echo "TOTAL: $(grep -c '^PASS' <<<"$ALL") pass / $(grep -c '^FAIL' <<<"$ALL") fail"
 ! grep -q '^FAIL' <<<"$ALL"
