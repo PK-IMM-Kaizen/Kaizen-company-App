@@ -14,16 +14,17 @@ Repo ini publik. Folder ini hanya memuat dokumen yang aman dibaca siapa pun: kon
 
 Dokumen internal disimpan di luar repo atau di `docs/internal/` (diabaikan Git lewat `.gitignore`). Setelah sebuah kelemahan ditutup dan diverifikasi di Production, ringkasan perbaikannya boleh dipindah ke folder ini.
 
-Dokumen lama di folder ini ditulis sebelum aturan ini ada. Riwayat Git tetap publik, jadi memindahkannya sekarang tidak menarik isinya kembali.
+Dokumen di folder ini sudah disesuaikan dengan aturan tersebut. Versi lama tetap ada di riwayat Git publik.
 
 ## Isi folder
 
 | File | Isi |
 |---|---|
 | `SECURITY_AUDIT.md`, `SECURITY_TEST_REPORT.md`, `rls-test-output.txt` | Audit awal aplikasi dan hasil uji RLS |
-| `SECURITY_REMEDIATION.md`, `SECURITY_REMEDIATION_2026-12-28.md`, `SECURITY_RECOMMENDATIONS.md` | Perbaikan aplikasi dan rekomendasi |
-| `SUPABASE_SECURITY_AUDIT.md`, `SUPABASE_REMEDIATION_PLAN.md`, `PRODUCTION_RUNBOOK_POST_B.md` | Audit dan migrasi Supabase |
-| `DAD_ORPHAN_RECONCILIATION.md`, `DAD_STORAGE_RENAME_V1.md` | Pembersihan dan penamaan ulang file pendaftar DAD (skrip: `scripts/dad-rename-objects.mjs`) |
+| `SECURITY_REMEDIATION.md`, `SECURITY_REMEDIATION_2026-12-28.md` | Perbaikan aplikasi yang sudah diterapkan |
+| `SECURITY_RECOMMENDATIONS.md` | Checklist konfigurasi dan rencana pemeliharaan |
+| `SUPABASE_SECURITY_AUDIT.md` | Temuan Supabase yang sudah ditutup dan model akses yang berlaku |
+| `DAD_ORPHAN_RECONCILIATION.md`, `DAD_STORAGE_RENAME_V1.md` | Prosedur pembersihan dan penamaan ulang file pendaftar DAD (skrip: `scripts/dad-orphan-delete.mjs`, `scripts/dad-rename-objects.mjs`) |
 
 ## Uji lokal
 

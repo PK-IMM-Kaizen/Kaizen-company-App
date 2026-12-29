@@ -2,6 +2,8 @@
 
 **Tanggal:** 2026-12-10 · **Cakupan:** repository ini (branch `main` @ `6341f5d`) serta pengamatan read-only yang tidak mengganggu terhadap project Supabase produksi · **Status perbaikan:** lihat [SECURITY_REMEDIATION.md](SECURITY_REMEDIATION.md)
 
+> **Dokumen historis.** Mencerminkan kondisi saat audit (10 Des 2026). Status tindak lanjut temuan yang belum ditutup tidak dicatat di repository publik ([aturan folder](README.md)).
+
 ## 1. Ringkasan eksekutif
 
 Website ini adalah aplikasi Next.js yang dashboard admin-nya hampir seluruhnya berjalan **di sisi client**: halaman dashboard memanggil Supabase langsung dari browser dengan anon key publik. Akibatnya, **Row Level Security (RLS) Postgres menjadi satu-satunya lapisan otorisasi yang sesungguhnya** untuk konten, data pribadi, dan pengaturan. Policy RLS **tidak ada di repository** dan tidak bisa diperiksa tanpa akses database, sehingga kekuatannya **MENUNGGU VERIFIKASI**.
@@ -113,13 +115,13 @@ Tingkat keparahan: CRITICAL / HIGH / MEDIUM / LOW / INFO. K/I/A = dampak terhada
 * **Skenario:** jika boleh, siapa pun bisa memalsukan atau membanjiri log audit ("Super Admin menghapus …"), dan beranda dashboard menampilkan log terbaru. Jika tidak boleh, log login gagal ternyata tidak pernah tercatat.
 * **Perbaikan:** log ditulis dengan client service role (selesai); migrasi mencabut hak INSERT anon.
 
-### KZN-09 — Perlindungan brute-force login hanya per instance serverless · MEDIUM · TERKONFIRMASI (desain)
-* **Komponen:** `src/lib/loginGuard.ts` (`Map` in-memory di `globalThis`). Di Vercel, tiap instance function punya memori sendiri, dan cookie penjaga dikendalikan penyerang (bisa dibuang). Perlindungan ini juga hanya mencakup `/api/auth/login`. Endpoint `/auth/v1/token` Supabase bisa diakses langsung dengan anon key, jadi penyerang bisa melewatinya sepenuhnya dan hanya dibatasi rate limit Auth bawaan Supabase.
-* **Perbaikan:** **belum diubah** (butuh infrastruktur). Lihat rekomendasi: CAPTCHA Supabase Auth, penyimpanan rate limit bersama, MFA untuk admin.
+### KZN-09 — Perlindungan brute-force login · MEDIUM
+* **Komponen:** `src/lib/loginGuard.ts` (penyimpanan hitungan in-memory per instance).
+* **Perbaikan:** lihat praktik yang dianjurkan di [SECURITY_RECOMMENDATIONS.md](SECURITY_RECOMMENDATIONS.md).
 
 ### KZN-10 — Penulisan anonim tanpa pembatasan (spam / penyalahgunaan storage) · MEDIUM · MASALAH KONFIGURASI
 * **Komponen:** form aspirasi, form DAD, upload storage anonim. Tidak ada CAPTCHA maupun rate limit di server.
-* **Perbaikan:** sebagian. Migrasi menambahkan batas ukuran dan tipe MIME pada bucket; CAPTCHA masuk rekomendasi.
+* **Perbaikan:** migrasi menambahkan batas ukuran dan tipe MIME pada bucket; pendaftaran DAD dipindah ke server.
 
 ### KZN-11 — Secret HMAC penjaga login bisa jatuh ke nilai publik · LOW · TERKONFIRMASI
 * **Komponen:** `src/lib/loginGuard.ts:42-48`. Urutan fallback-nya `LOGIN_GUARD_SECRET` → service-role key → **anon key (publik)** → string yang ditulis langsung di kode. Cookie palsu hanya bisa *memperpanjang* masa kunci, jadi dampaknya rendah.
@@ -143,10 +145,10 @@ Tingkat keparahan: CRITICAL / HIGH / MEDIUM / LOW / INFO. K/I/A = dampak terhada
 * cross-spawn (kritis, hanya Windows, saat build), sharp/libvips, source-map-js, zod, minimatch, typescript-eslint. **Perbaikan:** `npm audit fix` (selesai, tanpa breaking change).
 
 ### KZN-17 — API key legacy JWT · INFO
-* Kedua key masih format legacy JWT (`role: anon` dan `service_role`). Supabase merekomendasikan publishable key dan secret key baru yang bisa dirotasi secara terpisah. Tidak mendesak; lihat rekomendasi.
+* Saat audit, kedua key memakai format legacy JWT (`role: anon` dan `service_role`). Supabase merekomendasikan publishable key dan secret key baru yang bisa dirotasi secara terpisah; lihat rekomendasi.
 
 ### KZN-18 — Preview deployment kemungkinan memakai data produksi · INFO · TIDAK DIVERIFIKASI
-* Host Supabase produksi ditulis langsung di `next.config.ts`, dan hanya ada satu set nama env var. Jika Preview di Vercel memakai nilai env yang sama, setiap branch preview memegang **service-role key** produksi. Periksa di Vercel → Settings → Environment Variables.
+* Host Supabase ditulis langsung di `next.config.ts`, dan hanya ada satu set nama env var. Environment Preview tidak boleh memegang **service-role key** Production.
 
 ### False positive / bukan masalah
 * **URL `javascript:` di `href={item.pwmuUrl}` dan sejenisnya:** React 19 memblokir URL `javascript:`, dan inputnya hanya dari admin. FALSE POSITIVE (risiko sisa rendah).
