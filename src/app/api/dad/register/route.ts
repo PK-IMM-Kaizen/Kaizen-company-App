@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getSupabaseAdmin } from '../../../../lib/supabase/admin'
 import { checkIpBurstRateLimit, getClientIp, isGuardSecretConfigured, signToken, verifySameOrigin, verifyToken } from '../../../../lib/loginGuard'
+import { rateLimitKey, sharedRateLimitHit } from '../../../../lib/sharedRateLimit'
 import {
     BUKTI_MIME_EXT,
     DAD_COMPLETE_LIMIT,
@@ -40,14 +41,18 @@ function reply(body: Record<string, unknown>, status = 200, headers: Record<stri
     return NextResponse.json(body, { status, headers: { ...NO_STORE, ...headers } })
 }
 
-function limited(ip: string, scope: string, max: number) {
+// Batas memori per instance dulu, lalu batas bersama lintas instance (O3) dengan angka yang sama.
+async function limited(ip: string, scope: string, max: number) {
     const r = checkIpBurstRateLimit(ip, { scope, max, windowMs: DAD_RATE_WINDOW_MS })
-    return r.allowed
+    const windowSec = Math.ceil(DAD_RATE_WINDOW_MS / 1000)
+    const allowed =
+        r.allowed && (await sharedRateLimitHit(getSupabaseAdmin, rateLimitKey(scope, ip), max, windowSec)) !== false
+    return allowed
         ? null
         : reply(
               { error: 'Terlalu banyak percobaan pendaftaran. Tunggu beberapa menit lalu coba lagi.' },
               429,
-              { 'Retry-After': String(r.retryAfterSec) }
+              { 'Retry-After': String(r.allowed ? windowSec : r.retryAfterSec) }
           )
 }
 
@@ -113,7 +118,7 @@ export async function POST(request: Request) {
 }
 
 async function prepare(body: Record<string, unknown>, ip: string) {
-    const blocked = limited(ip, 'dad-prepare', DAD_PREPARE_LIMIT)
+    const blocked = await limited(ip, 'dad-prepare', DAD_PREPARE_LIMIT)
     if (blocked) return blocked
 
     const parsed = parseDadInput(body)
@@ -142,7 +147,7 @@ async function prepare(body: Record<string, unknown>, ip: string) {
 }
 
 async function complete(body: Record<string, unknown>, ip: string) {
-    const blocked = limited(ip, 'dad-complete', DAD_COMPLETE_LIMIT)
+    const blocked = await limited(ip, 'dad-complete', DAD_COMPLETE_LIMIT)
     if (blocked) return blocked
 
     const t = readTicket(body.ticket)

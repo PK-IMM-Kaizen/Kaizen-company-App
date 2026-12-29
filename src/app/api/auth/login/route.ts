@@ -12,10 +12,33 @@ import {
     recordFailedAttempt,
     verifySameOrigin,
 } from '../../../../lib/loginGuard'
+import { rateLimitKey, sharedRateLimitHit } from '../../../../lib/sharedRateLimit'
 
 function sleepWithJitter(minMs = 350, maxMs = 550) {
     const delay = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs
     return new Promise(resolve => setTimeout(resolve, delay))
+}
+
+// Batas bersama lintas instance (O1). Batas memori per instance tetap berlaku lebih dulu.
+const SHARED_LOGIN_WINDOW_SEC = 15 * 60
+const SHARED_LOGIN_MAX_PER_EMAIL = 10
+const SHARED_LOGIN_MAX_PER_IP = 30
+
+function tooManyRequests(retryAfterSec: number) {
+    return NextResponse.json(
+        {
+            error: 'Terlalu banyak permintaan. Silakan tunggu beberapa saat sebelum mencoba lagi.',
+            locked: false,
+            remainingSeconds: retryAfterSec,
+        },
+        {
+            status: 429,
+            headers: {
+                'Retry-After': String(retryAfterSec),
+                'Cache-Control': 'no-store',
+            },
+        }
+    )
 }
 
 // Written with the service-role client so the anon role needs no INSERT grant on system_logs.
@@ -66,6 +89,9 @@ export async function POST(request: Request) {
     const cookieHeader = request.headers.get('cookie')
 
     const burst = checkIpBurstRateLimit(ip)
+    if (burst.allowed && (await sharedRateLimitHit(getSupabaseAdmin, rateLimitKey('login-burst', ip), 12, 60)) === false) {
+        return tooManyRequests(60)
+    }
     if (!burst.allowed) {
         return NextResponse.json(
             {
@@ -108,6 +134,16 @@ export async function POST(request: Request) {
         )
         res.cookies.set(GUARD_COOKIE_NAME, failed.signedCookie, GUARD_COOKIE_OPTIONS)
         return res
+    }
+
+    const [emailOk, ipOk] = await Promise.all([
+        rawEmail
+            ? sharedRateLimitHit(getSupabaseAdmin, rateLimitKey('login-email', rawEmail), SHARED_LOGIN_MAX_PER_EMAIL, SHARED_LOGIN_WINDOW_SEC)
+            : null,
+        sharedRateLimitHit(getSupabaseAdmin, rateLimitKey('login-ip', ip), SHARED_LOGIN_MAX_PER_IP, SHARED_LOGIN_WINDOW_SEC),
+    ])
+    if (emailOk === false || ipOk === false) {
+        return tooManyRequests(SHARED_LOGIN_WINDOW_SEC)
     }
 
     const currentLock = getLockoutStatus(ip, rawEmail, cookieHeader)
