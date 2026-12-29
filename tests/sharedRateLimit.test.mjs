@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rateLimitKey, sharedRateLimitHit, sharedRateLimitPeek, sharedRateLimitReset } from '../src/lib/sharedRateLimit.ts'
+import { rateLimitKey, sharedRateLimitHit, sharedRateLimitReserve, sharedRateLimitReset, sharedRateLimitSettle } from '../src/lib/sharedRateLimit.ts'
 
 const client = (result) => () => ({ rpc: async (fn, args) => ({ ...result, _fn: fn, _args: args }) })
 
@@ -29,12 +29,28 @@ test('sharedRateLimitHit: error, data aneh, atau exception -> null (pakai batas 
     assert.equal(await sharedRateLimitHit(() => { throw new Error('not configured') }, 'k', 1, 60), null)
 })
 
-test('sharedRateLimitPeek: memanggil rate_limit_peek; error -> null', async () => {
+test('sharedRateLimitReserve: uuid -> id, null -> blocked, error/aneh/exception -> null', async () => {
+    const id = '3f1c2b9e-8a41-4d7e-9b2a-0c5d6e7f8a9b'
     let seen
-    const c = () => ({ rpc: async (fn, args) => { seen = { fn, args }; return { data: false, error: null } } })
-    assert.equal(await sharedRateLimitPeek(c, 'k', 10, 900), false)
-    assert.deepEqual(seen, { fn: 'rate_limit_peek', args: { p_key: 'k', p_max: 10, p_window_seconds: 900 } })
-    assert.equal(await sharedRateLimitPeek(client({ data: null, error: { message: 'x' } }), 'k', 10, 900), null)
+    const c = (data) => () => ({ rpc: async (fn, args) => { seen = { fn, args }; return { data, error: null } } })
+    assert.equal(await sharedRateLimitReserve(c(id), 'ip', 30, 'em', 10, 900), id)
+    assert.deepEqual(seen, { fn: 'rate_limit_reserve', args: { p_ip_key: 'ip', p_ip_max: 30, p_email_key: 'em', p_email_max: 10, p_window_seconds: 900 } })
+    assert.equal(await sharedRateLimitReserve(c(id), 'ip', 30, null, 10, 900), id)
+    assert.deepEqual(seen.args, { p_ip_key: 'ip', p_ip_max: 30, p_email_key: null, p_email_max: null, p_window_seconds: 900 })
+    assert.equal(await sharedRateLimitReserve(c(null), 'ip', 30, 'em', 10, 900), 'blocked')
+    assert.equal(await sharedRateLimitReserve(c('bukan-uuid'), 'ip', 30, 'em', 10, 900), null)
+    assert.equal(await sharedRateLimitReserve(client({ data: null, error: { message: 'x' } }), 'ip', 30, 'em', 10, 900), null)
+    assert.equal(await sharedRateLimitReserve(() => { throw new Error('down') }, 'ip', 30, 'em', 10, 900), null)
+})
+
+test('sharedRateLimitSettle: commit/release memanggil RPC yang benar; tanpa id tidak memanggil apa pun', async () => {
+    const calls = []
+    const c = () => ({ rpc: async (fn, args) => { calls.push({ fn, args }); return { data: true, error: null } } })
+    assert.equal(await sharedRateLimitSettle(c, 'r1', 'commit'), true)
+    assert.equal(await sharedRateLimitSettle(c, 'r2', 'release'), true)
+    assert.equal(await sharedRateLimitSettle(c, null, 'release'), null)
+    assert.deepEqual(calls, [{ fn: 'rate_limit_commit', args: { p_id: 'r1' } }, { fn: 'rate_limit_release', args: { p_id: 'r2' } }])
+    assert.equal(await sharedRateLimitSettle(client({ data: null, error: { message: 'x' } }), 'r3', 'commit'), null)
 })
 
 test('sharedRateLimitReset: true bila berhasil, null bila error atau exception', async () => {

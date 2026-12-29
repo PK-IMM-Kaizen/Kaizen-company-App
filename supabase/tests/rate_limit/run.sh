@@ -68,27 +68,70 @@ chk "jendela habis: hit berikutnya diizinkan lagi" "$(hit k3 3 60)" "t"
 chk "jendela habis: hitungan mulai dari 1" "$(qa -c "select hits from private.rate_limit_counters where key = 'k3'")" "1"
 chk "argumen tidak valid ditolak" "$(qa -c "select public.rate_limit_hit('', 1, 60)" 2>&1 | grep -c 'argumen tidak valid')" "1"
 
-# B1: login menghitung kegagalan saja. peek = cek tanpa menambah, hit = catat kegagalan, reset = sesudah login berhasil.
-peek() { qa -c "select public.rate_limit_peek('$1', $2, $3)"; }
-chk "anon tidak bisa memanggil rate_limit_peek" "$(qa -c "select t.as_role('anon', null, \$\$select public.rate_limit_peek('x', 1, 60)::text\$\$)")" "ERR:42501"
-chk "authenticated tidak bisa memanggil rate_limit_reset" "$(qa -c "select t.as_role('authenticated', '$ADMIN', \$\$select public.rate_limit_reset('x')::text\$\$)")" "ERR:42501"
-chk "service_role bisa memanggil peek dan reset" "$(qa -c "select t.as_role('service_role', null, \$\$select public.rate_limit_peek('svc2', 1, 60)::text\$\$)")$(qa -c "select t.as_role('service_role', null, \$\$select public.rate_limit_reset('svc2')::text\$\$)")" "true"
-chk "peek kunci baru: boleh, dan tidak membuat baris" "$(peek f1 3 900)$(qa -c "select count(*) from private.rate_limit_counters where key = 'f1'")" "t0"
-chk "peek berulang tidak menambah hitungan" "$(peek f1 3 900)$(peek f1 3 900)$(peek f1 3 900)$(qa -c "select count(*) from private.rate_limit_counters where key = 'f1'")" "ttt0"
-hit f1 3 900 >/dev/null; hit f1 3 900 >/dev/null
-chk "2 kegagalan (batas 3): masih boleh mencoba" "$(peek f1 3 900)" "t"
-hit f1 3 900 >/dev/null
-chk "3 kegagalan (batas 3): diblokir" "$(peek f1 3 900)" "f"
-chk "peek saat diblokir tidak menambah hitungan" "$(qa -c "select hits from private.rate_limit_counters where key = 'f1'")" "3"
-q -c "update private.rate_limit_counters set window_start = now() - interval '899 seconds' where key = 'f1'"
-chk "1 detik sebelum jendela 900 detik habis: masih diblokir" "$(peek f1 3 900)" "f"
-q -c "update private.rate_limit_counters set window_start = now() - interval '901 seconds' where key = 'f1'"
-chk "jendela 900 detik habis: boleh lagi" "$(peek f1 3 900)" "t"
-chk "kegagalan pertama sesudah jendela habis mulai dari 1" "$(hit f1 3 900)$(qa -c "select hits from private.rate_limit_counters where key = 'f1'")" "t1"
-hit f2 3 900 >/dev/null; hit f2 3 900 >/dev/null; hit f2 3 900 >/dev/null
-qa -c "select public.rate_limit_reset('f2')" >/dev/null
-chk "reset menghapus penghitung kunci itu saja" "$(peek f2 3 900)$(qa -c "select count(*) from private.rate_limit_counters where key in ('f1','f2')")" "t1"
-chk "peek/reset argumen tidak valid ditolak" "$(qa -c "select public.rate_limit_peek('k', 0, 60)" 2>&1 | grep -c 'argumen tidak valid')$(qa -c "select public.rate_limit_reset('')" 2>&1 | grep -c 'argumen tidak valid')" "11"
+# B1/M1: login memesan slot secara atomik (reserve), lalu commit (gagal) atau release (berhasil/gangguan).
+res() { qa -c "select coalesce(public.rate_limit_reserve('$1', $2, ${3:-null}, ${4:-null}, ${5:-900})::text, 'BLOCK')"; }
+rel() { qa -c "select public.rate_limit_release(${1:-null}::uuid)"; }
+com() { qa -c "select public.rate_limit_commit('$1'::uuid)"; }
+h() { v=$(qa -c "select hits from private.rate_limit_counters where key = '$1'"); echo "${v:-0}"; }
+nres() { qa -c "select count(*) from private.rate_limit_reservations"; }
+for f in "rate_limit_reserve('x', 1, null, null, 60)" "rate_limit_release(gen_random_uuid())" "rate_limit_commit(gen_random_uuid())" "rate_limit_reset('x')"; do
+  chk "anon tidak bisa memanggil ${f%%(*}" "$(qa -c "select t.as_role('anon', null, \$\$select public.$f::text\$\$)")" "ERR:42501"
+  chk "authenticated tidak bisa memanggil ${f%%(*}" "$(qa -c "select t.as_role('authenticated', '$ADMIN', \$\$select public.$f::text\$\$)")" "ERR:42501"
+done
+chk "service_role bisa memanggil reserve/release/commit" "$(qa -c "select t.as_role('service_role', null, \$\$select (public.rate_limit_reserve('svc-i', 1, 'svc-e', 1, 60) is not null)::text || public.rate_limit_release(gen_random_uuid())::text || public.rate_limit_commit(gen_random_uuid())::text\$\$)")" "truefalsefalse"
+chk "anon tidak bisa membaca tabel reservasi" "$(qa -c "select t.as_role('anon', null, \$\$select count(*)::text from private.rate_limit_reservations\$\$)")" "ERR:42501"
+
+id=$(res ip1 30 "'em1'" 10)
+chk "reserve: mengembalikan uuid, IP dan email masing-masing +1" "$( [[ $id =~ ^[0-9a-f-]{36}$ ]] && echo uuid)/$(h ip1)/$(h em1)/$(nres)" "uuid/1/1/1"
+chk "release: slot kembali (0/0), reservasi hilang" "$(rel "'$id'")/$(h ip1)/$(h em1)/$(nres)" "t/0/0/0"
+chk "release berulang: false, tidak mengurangi lagi" "$(res ip1 30 "'em1'" 10 >/dev/null; rel "'$id'")/$(h ip1)/$(h em1)" "f/1/1"
+chk "release id acak / null: false, tidak berubah" "$(rel "'$(qa -c 'select gen_random_uuid()')'")$(rel)/$(h ip1)/$(h em1)" "ff/1/1"
+id2=$(res ip1 30 "'em1'" 10)
+chk "commit: true, slot tetap terhitung" "$(com "$id2")/$(h ip1)/$(h em1)" "t/2/2"
+chk "release sesudah commit: false, tidak mengurangi" "$(rel "'$id2'")/$(h ip1)/$(h em1)" "f/2/2"
+
+# Batas email 3 lintas IP; yang diblokir tidak menambah apa pun
+for i in 1 2 3; do com "$(res "ipe$i" 30 "'em3'" 3)" >/dev/null; done
+chk "batas email 3: reservasi ke-4 (IP baru) diblokir" "$(res ipe4 30 "'em3'" 3)" "BLOCK"
+chk "diblokir: email tetap 3, IP baru tidak bertambah" "$(h em3)/$(h ipe4)" "3/0"
+# Batas IP 2 untuk email apa pun; tanpa email (format salah) hanya IP
+com "$(res ipx 2 "'a1'" 10)" >/dev/null; com "$(res ipx 2)" >/dev/null
+chk "batas IP 2: email lain diblokir; tanpa email hanya menghitung IP" "$(res ipx 2 "'a3'" 10)/$(h ipx)/$(h a3)" "BLOCK/2/0"
+# Jendela 900 detik
+q -c "update private.rate_limit_counters set window_start = now() - interval '899 seconds' where key = 'em3'"
+chk "1 detik sebelum jendela habis: masih diblokir" "$(res ipe5 30 "'em3'" 3)" "BLOCK"
+q -c "update private.rate_limit_counters set window_start = now() - interval '901 seconds' where key = 'em3'"
+id3=$(res ipe6 30 "'em3'" 3)
+chk "jendela habis: boleh lagi, hitungan mulai dari 1" "$( [ "$id3" != BLOCK ] && echo ok)/$(h em3)" "ok/1"
+# Release tidak mengurangi jendela baru
+id4=$(res ipw 30 "'emw'" 10)
+q -c "update private.rate_limit_counters set window_start = now() - interval '901 seconds' where key in ('ipw','emw')"
+com "$(res ipw 30 "'emw'" 10)" >/dev/null
+chk "release reservasi jendela lama tidak mengurangi jendela baru" "$(rel "'$id4'")/$(h ipw)/$(h emw)" "t/1/1"
+# Reservasi kedaluwarsa (proses mati): slot tetap terhitung sampai jendela habis, release tidak berlaku
+id5=$(res ipz 30 "'emz'" 10)
+q -c "update private.rate_limit_reservations set expires_at = now() - interval '1 second' where id = '$id5'"
+chk "reservasi kedaluwarsa: release false, slot tetap terhitung" "$(rel "'$id5'")/$(h ipz)/$(h emz)" "f/1/1"
+q -c "update private.rate_limit_counters set window_start = now() - interval '901 seconds' where key = 'emz'"
+chk "sesudah jendela habis slot yang tertinggal tidak menghalangi (batas 1)" "$( [ "$(res ipz2 30 "'emz'" 1)" != BLOCK ] && echo ok)" "ok"
+# Reset
+qa -c "select public.rate_limit_reset('em1')" >/dev/null
+chk "reset menghapus penghitung email itu saja" "$(h em1)/$(h ip1)" "0/2"
+chk "argumen tidak valid ditolak" "$(qa -c "select public.rate_limit_reserve('', 1, null, null, 60)" 2>&1 | grep -c 'argumen tidak valid')$(qa -c "select public.rate_limit_reserve('k', 1, 'k', 1, 60)" 2>&1 | grep -c 'argumen tidak valid')$(qa -c "select public.rate_limit_reserve('k', 1, 'e', 0, 60)" 2>&1 | grep -c 'argumen tidak valid')$(qa -c "select public.rate_limit_reset('')" 2>&1 | grep -c 'argumen tidak valid')" "1111"
+
+# Paralel (M1): 40 reservasi serentak untuk satu email dari 40 IP, batas email 10 -> tepat 10
+for i in $(seq 1 40); do res "pip$i" 30 "'pem'" 10 > "/tmp/pr.$$.$i" & done; wait
+chk "paralel 40 IP, satu email, batas 10: tepat 10 slot" "$(cat /tmp/pr.$$.* | grep -vc BLOCK)/$(h pem)/$(nres_pem=$(qa -c "select count(*) from private.rate_limit_reservations where email_key = 'pem'"); echo $nres_pem)" "10/10/10"
+rm -f /tmp/pr.$$.*
+# Paralel: 40 serentak dari satu IP ke 40 email, batas IP 30 -> tepat 30
+for i in $(seq 1 40); do res pipx 30 "'pe$i'" 10 > "/tmp/pr.$$.$i" & done; wait
+chk "paralel satu IP, 40 email, batas IP 30: tepat 30 slot" "$(cat /tmp/pr.$$.* | grep -vc BLOCK)/$(h pipx)" "30/30"
+rm -f /tmp/pr.$$.*
+# Paralel campuran: 20 siklus serentak, separuh berhasil (release) dan separuh gagal (commit), batas 10.
+# Penghitung akhir harus sama dengan jumlah commit yang mendapat slot, tidak pernah lebih dari 10.
+for i in $(seq 1 20); do ( r=$(res "pmx$i" 30 "'pmix'" 10); [ "$r" = BLOCK ] && echo B || { if [ $((i%2)) = 0 ]; then rel "'$r'" >/dev/null; echo R; else com "$r" >/dev/null; echo C; fi; } ) > "/tmp/pr.$$.$i" & done; wait
+C=$(cat /tmp/pr.$$.* | grep -c '^C$'); rm -f /tmp/pr.$$.*
+chk "paralel berhasil+gagal: penghitung = jumlah commit, <= 10, tanpa reservasi tersisa" "$( [ "$(h pmix)" = "$C" ] && [ "$C" -le 10 ] && echo ok)/$(qa -c "select count(*) from private.rate_limit_reservations where email_key = 'pmix'")" "ok/0"
 
 # Paralel: 20 panggilan serentak, batas 10 -> tepat 10 diizinkan
 for i in $(seq 1 20); do hit par 10 600 > "/tmp/par.$$.$i" & done; wait
@@ -112,8 +155,9 @@ chk "admin tidak dibatasi saat batas global penuh" "$(asp_admin)" "OK"
 
 # Rollback
 q -f /rb/20261229000000_down.sql
-chk "rollback: fungsi hilang" "$(qa -c "select count(*) from pg_proc where proname in ('rate_limit_hit', 'rate_limit_peek', 'rate_limit_reset', 'aspirations_rate_limit')")" "0"
-chk "rollback: tabel penghitung hilang" "$(qa -c "select to_regclass('private.rate_limit_counters') is null")" "t"
+chk "rollback: fungsi hilang" "$(qa -c "select count(*) from pg_proc where proname in ('rate_limit_hit', 'rate_limit_reserve', 'rate_limit_release', 'rate_limit_commit', 'rate_limit_reset', 'aspirations_rate_limit')")" "0"
+chk "rollback: tabel penghitung dan reservasi hilang" "$(qa -c "select to_regclass('private.rate_limit_counters') is null and to_regclass('private.rate_limit_reservations') is null")" "t"
+chk "rollback: schema private dan is_admin() tetap ada" "$(qa -c "select to_regprocedure('private.is_admin()') is not null")" "t"
 chk "rollback: insert aspirasi kembali tanpa batas" "$(asp "$A")" "OK"
 q -f "/m/$M.sql"
 chk "migrasi ulang sesudah rollback berhasil" "$(hit again 1 60)" "t"

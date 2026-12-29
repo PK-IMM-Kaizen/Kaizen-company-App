@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 
 // Rate limit bersama lintas instance Vercel (O1–O3), disimpan di Postgres lewat
-// public.rate_limit_hit / rate_limit_peek / rate_limit_reset
+// public.rate_limit_hit / rate_limit_reserve / rate_limit_release / rate_limit_commit / rate_limit_reset
 // (supabase/migrations/20261229000000_shared_rate_limit.sql).
 // Kunci berisi hash, bukan IP atau email mentah.
 
@@ -27,15 +27,49 @@ export async function sharedRateLimitHit(
     return callBoolean(getClient, 'rate_limit_hit', { p_key: key, p_max: max, p_window_seconds: windowSeconds })
 }
 
-// Cek tanpa menambah hitungan: true bila hitungan masih di bawah max (atau jendela sudah lewat).
-// Dipakai login: periksa sebelum autentikasi, catat dengan sharedRateLimitHit hanya bila ditolak.
-export async function sharedRateLimitPeek(
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// Login: pesan satu slot di penghitung IP dan (bila emailKey ada) email secara atomik SEBELUM autentikasi.
+// string = id reservasi, 'blocked' = batas tercapai, null = penghitung bersama tidak tersedia.
+export async function sharedRateLimitReserve(
     getClient: () => RpcClient,
-    key: string,
-    max: number,
+    ipKey: string,
+    ipMax: number,
+    emailKey: string | null,
+    emailMax: number,
     windowSeconds: number
+): Promise<string | 'blocked' | null> {
+    try {
+        const { data, error } = await getClient().rpc('rate_limit_reserve', {
+            p_ip_key: ipKey,
+            p_ip_max: ipMax,
+            p_email_key: emailKey,
+            p_email_max: emailKey ? emailMax : null,
+            p_window_seconds: windowSeconds,
+        })
+        if (error) {
+            warnOnce(error.message)
+            return null
+        }
+        if (data === null) return 'blocked'
+        if (typeof data === 'string' && UUID_RE.test(data)) return data
+        warnOnce('respons bukan uuid')
+        return null
+    } catch (err) {
+        warnOnce(err instanceof Error ? err.message : String(err))
+        return null
+    }
+}
+
+// Menyelesaikan reservasi: 'commit' = percobaan ditolak (slot tetap terhitung sampai jendela habis),
+// 'release' = berhasil atau gangguan layanan (slot dikembalikan). Tanpa id (penghitung tidak tersedia): tidak apa-apa.
+export async function sharedRateLimitSettle(
+    getClient: () => RpcClient,
+    reservationId: string | null,
+    outcome: 'commit' | 'release'
 ): Promise<boolean | null> {
-    return callBoolean(getClient, 'rate_limit_peek', { p_key: key, p_max: max, p_window_seconds: windowSeconds })
+    if (!reservationId) return null
+    return callBoolean(getClient, outcome === 'commit' ? 'rate_limit_commit' : 'rate_limit_release', { p_id: reservationId })
 }
 
 // Hapus penghitung satu kunci. true = berhasil, null = tidak tersedia (penghitung akan kedaluwarsa sendiri).
