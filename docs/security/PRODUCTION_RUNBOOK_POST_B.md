@@ -2,7 +2,7 @@
 
 Disiapkan 29 Des 2026. Semua langkah dijalankan sendiri oleh superadmin. Claude hanya punya akses read-only.
 
-**Status 29 Des 2026: langkah 1–5 dan S5 selesai dan lulus V0 (§11). V1 menunggu persetujuan per tahap ([DAD_STORAGE_RENAME_V1.md](DAD_STORAGE_RENAME_V1.md) §6).**
+**Status 29 Des 2026: langkah 1–5 dan S5 selesai dan lulus V0 (§11). V1 selesai dan diterima ([DAD_STORAGE_RENAME_V1.md](DAD_STORAGE_RENAME_V1.md) §10–§11); 14 objek kelas A menunggu keputusan panitia; backup lokal dipertahankan.**
 
 Urutan: **Auth → 0300 → 0400 → 0200 → 0500 → S5 → V1**. Satu langkah selesai dan terverifikasi dulu, baru lanjut ke berikutnya.
 

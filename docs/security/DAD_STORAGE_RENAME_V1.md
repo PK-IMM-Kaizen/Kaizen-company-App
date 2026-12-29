@@ -1,6 +1,6 @@
 # V1 — Rename objek Storage DAD lama ke UUID
 
-Status 29 Des 2026: **V1 selesai.** Tahap 1 (`copy`), 2 (`apply`), dan 3 (`cleanup`) lulus (§7–§10). Tersisa: 14 objek kelas A tetap bernama lama (keputusan panitia); mapping dan backup lokal dipertahankan sampai V1 diterima.
+Status 29 Des 2026: **V1 selesai dan diterima secara teknis oleh pengguna.** Tahap 1 (`copy`), 2 (`apply`), dan 3 (`cleanup`) lulus (§7–§10); penutupan di §11. Tersisa: 14 objek kelas A tetap bernama lama (menunggu keputusan panitia). Backup dan mapping lokal **dipertahankan**; penerimaan V1 bukan persetujuan menghapusnya.
 
 ## 1. Temuan
 
@@ -218,3 +218,27 @@ Lebih dari 1 jam sesudah `apply` (07:19:39 UTC). Skrip sha256 `9ec8fc9b06cea829�
 | Backup lokal | 84 file `.bin` + `index.json` tetap ada; mapping tidak berubah |
 
 Pemulihan bila diperlukan: `restore --dir <v1-backup>` lalu `rollback` (diuji lokal).
+
+## 11. Penutupan V1
+
+Diterima secara teknis oleh pengguna, 29 Des 2026.
+
+**Hasil.** 84 objek DAD (42 foto, 42 bukti) kini bernama UUID acak tanpa nama pendaftar. Ke-84 rujukan DB menunjuk nama UUID; tidak ada rujukan ke nama lama maupun ke objek yang tidak ada. Isi tiap objek sama byte demi byte dengan aslinya (sha256 84/84). Status pendaftar dan kolom lain tidak berubah (`pending=42`, sidik jari `3652be3a…`). Dashboard tampil normal untuk superadmin dan admin. Storage DAD: 98 objek (84 UUID + 14 kelas A).
+
+**Risiko residual.**
+
+| Risiko | Keterangan |
+|---|---|
+| 14 objek kelas A | Masih bernama lama (memuat nama orang), tidak dirujuk DB. Menunggu keputusan panitia: dipertahankan, dihapus, atau di-rename. |
+| Backup dan mapping lokal | Folder `v1-backup` (84 file asli, 41.131.146 byte) dan `v1-map.json` memuat foto, bukti pembayaran, dan nama pendaftar. Tersimpan di disk laptop, di luar repo, tanpa enkripsi tambahan. Risiko bocor bila laptop hilang atau disalin. |
+| Pemulihan | `restore` + `rollback` hanya diuji di Storage lokal, belum di produksi. Bergantung pada backup lokal di atas. |
+| Halaman dashboard lama | Tab yang dibuka sebelum `apply` memegang path lama; ekspor dari tab itu gagal sampai di-reload. Hilang sendiri sesudah reload. |
+| Leaked password protection | Tidak tersedia di paket Free (langkah 1, diterima sebagai risiko). Bukan bagian V1. |
+
+**Backup.** Dipertahankan di lokasi semula (`%USERPROFILE%\kaizen-remediasi-2026-12-29\`: `v1-backup`, `v1-map.json`, juga `s5-backup`). Tidak dihapus, dipindah, diunggah, atau diubah. Penghapusan butuh persetujuan terpisah.
+
+**Menunggu keputusan.**
+
+1. Panitia: nasib 14 objek kelas A.
+2. Pengguna: kapan backup dan mapping V1/S5 boleh dihapus.
+3. Audit akhir (prioritas 4) dan laporan akhir remediasi.
