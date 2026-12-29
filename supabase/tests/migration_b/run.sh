@@ -2,8 +2,8 @@
 # Validasi Migrasi B (20261228000100) di Postgres lokal sekali pakai. Tidak pernah menyentuh Supabase:
 # container dijalankan dengan --network none, tanpa port, dan dihapus otomatis (--rm).
 #   bash supabase/tests/migration_b/run.sh
-# Yang dijalankan: fixture produksi (sebelum B), Migrasi B dua kali, blok SQL §7.3/§7.4/§7.5 yang
-# diambil langsung dari docs/security/SUPABASE_REMEDIATION_PLAN.md, dan uji akses per role.
+# Yang dijalankan: fixture produksi (sebelum B), Migrasi B dua kali, blok verifikasi 40–43
+# (pre-flight, struktur, simulasi akses, pemulihan pra-B), dan uji akses per role.
 # Exit code bukan nol bila ada uji FAIL.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -11,13 +11,11 @@ export MSYS_NO_PATHCONV=1
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 MIG="$ROOT/supabase/migrations/20261228000100_dad_server_registration.sql"
-DOC="$ROOT/docs/security/SUPABASE_REMEDIATION_PLAN.md"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# Blok ```sql dari dokumen: §7.3 = 1, §7.4 = 2 dan 3, §7.5 = 4 (urutan blok sql di §7).
-awk '/^## 7\./{on=1} on && /^```sql/{n++; f=sprintf("%s/doc_%d.sql", w, n); next} on && /^```/{f=""; next} f{print > f}' w="$WORK" "$DOC"
-for i in 1 2 3 4; do [ -s "$WORK/doc_$i.sql" ] || { echo "blok sql §7 ke-$i tidak ditemukan di dokumen"; exit 1; }; done
+# Blok verifikasi: 1 = pre-flight, 2 = struktur sesudah B, 3 = simulasi akses, 4 = pemulihan pra-B.
+i=0; for f in 40_preflight 41_after_structure 42_after_simulation 43_restore_pre_b; do i=$((i+1)); cp "$HERE/$f.sql" "$WORK/doc_$i.sql"; done
 cp "$MIG" "$WORK/b.sql"
 
 if command -v cygpath >/dev/null 2>&1; then HERE_M="$(cygpath -m "$HERE")"; WORK_M="$(cygpath -m "$WORK")"; else HERE_M="$HERE"; WORK_M="$WORK"; fi
@@ -36,12 +34,12 @@ report() { q "$1" -At -F ' | ' -c 'select * from t.report()'; }
 echo "===== Varian produksi: site_settings.value boolean ====="
 q mb_bool -v value_type=boolean -f /h/00_fixture_prod.sql
 q mb_bool -f /h/10_helpers.sql
-echo "--- §7.3 (sebelum B), dari dokumen:"; q mb_bool -x -f /w/doc_1.sql
+echo "--- §7.3 (sebelum B):"; q mb_bool -x -f /w/doc_1.sql
 q mb_bool -f /h/15_tests_before_b.sql
 echo "--- Migrasi B (run 1)"; q mb_bool -f /w/b.sql
 echo "--- Migrasi B (run 2, idempoten)"; q mb_bool -f /w/b.sql
-echo "--- §7.4 struktur (sesudah B), dari dokumen:"; q mb_bool -x -f /w/doc_2.sql
-echo "--- §7.4 simulasi anon / admin / tanpa role, dari dokumen:"; q mb_bool -At -f /w/doc_3.sql
+echo "--- §7.4 struktur (sesudah B):"; q mb_bool -x -f /w/doc_2.sql
+echo "--- §7.4 simulasi anon / admin / tanpa role:"; q mb_bool -At -f /w/doc_3.sql
 q mb_bool -f /h/20_tests_after_b.sql
 q mb_bool -f /h/25_tests_boolean.sql
 BOOL="$(report mb_bool)"; echo "$BOOL"
@@ -65,7 +63,7 @@ if [ "$RC" -ne 0 ] && diff -u "$WORK/fail_before.txt" "$WORK/fail_after.txt"; th
 else FAILRES="FAIL | transaksi gagal: rc=$RC atau keadaan berubah"; fi
 echo "$FAILRES"
 
-echo; echo "===== Pemulihan §7.5 (dari dokumen) ====="
+echo; echo "===== Pemulihan §7.5 ====="
 q mb_pre -v value_type=boolean -f /h/00_fixture_prod.sql
 q mb_pre -f /h/90_snapshot.sql > "$WORK/pre.txt"
 q mb_rb -v value_type=boolean -f /h/00_fixture_prod.sql

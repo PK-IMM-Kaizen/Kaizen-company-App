@@ -53,6 +53,6 @@ supabase/                migrasi SQL, query audit, uji RLS
 docs/                    dokumentasi
 ```
 
-## ⚠️ Status keamanan
+## Keamanan
 
-Migrasi RLS (`supabase/migrations/20261210000000_security_hardening.sql`) **belum diterapkan** di produksi, dan pendaftaran akun Supabase masih terbuka. Ikuti [urutan rollout](docs/security/SECURITY_REMEDIATION.md#5-urutan-rollout-wajib) sebelum menganggap data aman.
+Otorisasi data ditegakkan oleh RLS di `supabase/migrations/`. Migrasi diterapkan manual; urutannya ada di [dokumen perbaikan](docs/security/SECURITY_REMEDIATION.md#5-urutan-rollout-wajib). Laporkan masalah keamanan lewat [kebijakan keamanan organisasi](https://github.com/PK-IMM-Kaizen/.github/blob/main/SECURITY.md), bukan lewat issue publik.
