@@ -82,7 +82,7 @@ export async function cleanup(io, entries) {
     return ready.length
 }
 
-function supabaseIo(sb) {
+export function supabaseIo(sb) {
     const must = ({ data, error }) => { if (error) throw new Error(error.message); return data }
     return {
         async size(bucket, path) {
