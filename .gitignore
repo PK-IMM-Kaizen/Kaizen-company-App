@@ -32,6 +32,8 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# Hanya nama variabel dan placeholder; jangan pernah isi nilai asli.
+!.env.example
 
 # vercel
 .vercel
