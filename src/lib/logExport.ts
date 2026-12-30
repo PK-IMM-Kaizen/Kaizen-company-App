@@ -28,7 +28,8 @@ export function monthRange(value: string | null): { start: string; end: string }
 }
 
 const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g
-const IPV6 = /\b(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{0,4}\b/gi
+// Minimal 4 grup penuh, atau bentuk ringkas dengan "::"; jam "10:30:45" tidak ikut tersamarkan.
+const IPV6 = /\b(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,5})?\b/gi
 const SECRETS = [
     /\beyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+){0,2}/g, // JWT
     /\bsb_(?:secret|publishable)_[A-Za-z0-9_-]+/g,
@@ -40,7 +41,9 @@ const SECRETS = [
 export function scrubText(value: unknown, max = 2000): string {
     if (value === null || value === undefined) return ''
     let text = String(value).slice(0, max)
-    text = text.replace(/UA: [^)]*/g, 'UA: [disamarkan]')
+    // UA lama ditulis terakhir: "(IP: x, UA: Mozilla/5.0 (Windows ...) ...)"; ia sendiri berisi kurung,
+    // jadi disamarkan sampai akhir teks, bukan sampai ")" pertama.
+    text = text.replace(/UA: [\s\S]*$/, 'UA: [disamarkan])')
     text = text.replace(IPV4, '[ip disamarkan]').replace(IPV6, '[ip disamarkan]')
     for (const re of SECRETS) text = text.replace(re, '[disamarkan]')
     return text
