@@ -6,6 +6,7 @@ import {
     readTargetEmail,
     requireSuperAdmin,
     serverError,
+    auditActor,
     writeAccountAudit,
 } from '../../../../lib/apiAuth'
 
@@ -17,7 +18,7 @@ const DEACTIVATED_BAN_DURATION = '876000h' // ±100 tahun = sampai diaktifkan ke
 export async function PATCH(request: Request) {
     const auth = await requireSuperAdmin(request, { mutation: true })
     if (auth.error) return auth.error
-    const actor = auth.user
+    const actor = auditActor(request, auth.user)
     const requestId = crypto.randomUUID()
 
     let body: { id?: unknown; is_active?: unknown }

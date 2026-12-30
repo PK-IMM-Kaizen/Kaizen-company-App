@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 import type { User } from '@supabase/supabase-js'
 import { createClient as createServerSupabase } from './supabase/server'
 import { getSupabaseAdmin } from './supabase/admin'
-import { verifySameOrigin } from './loginGuard'
+import { getClientIp, verifySameOrigin } from './loginGuard'
+import { auditSourceFrom } from './auditSource'
 import { DASHBOARD_ROLES, normalizeRole } from './roles'
 import { AUDIT_WARNING, buildAccountAuditRow, type AccountAuditEntry } from './accountAudit'
 
@@ -93,4 +94,9 @@ export async function readTargetEmail(id: string): Promise<string | null> {
     } catch {
         return null
     }
+}
+
+// Aktor untuk log audit: identitas dari sesi terverifikasi, sumber berupa HMAC IP + perangkat.
+export function auditActor(request: Request, user: User) {
+    return { id: user.id, email: user.email, source: auditSourceFrom(getClientIp(request), request.headers.get('user-agent')) }
 }

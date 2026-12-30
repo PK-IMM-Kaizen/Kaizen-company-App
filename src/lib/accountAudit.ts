@@ -35,7 +35,8 @@ export type AccountAuditEntry = {
     action: AccountAuditAction
     result: AccountAuditResult
     // Dari sesi terverifikasi requireSuperAdmin(), tidak pernah dari body request.
-    actor: { id: string; email?: string | null }
+    // source: HMAC IP + ringkasan perangkat dari auditSource.ts (Fase 2); IP mentah tidak pernah ada di sini.
+    actor: { id: string; email?: string | null; source?: { ip_hmac?: unknown; perangkat?: unknown } | null }
     targetId?: string | null
     targetEmail?: string | null
     metadata?: Record<string, unknown>
@@ -60,6 +61,14 @@ export function pickAuditMetadata(metadata: Record<string, unknown> | undefined)
         if (rule && rule(value)) safe[key] = value
     }
     return safe
+}
+
+// Hanya bentuk yang dihasilkan auditSource.ts yang disimpan; lainnya dibuang.
+function cleanSource(source: AccountAuditEntry['actor']['source']) {
+    if (!source) return undefined
+    const ip = typeof source.ip_hmac === 'string' && /^ip_[0-9a-f]{16}$/.test(source.ip_hmac) ? source.ip_hmac : null
+    const device = typeof source.perangkat === 'string' && /^[A-Za-z ]{1,20}\/[A-Za-z]{1,10}$/.test(source.perangkat) ? source.perangkat : 'Lainnya/Lainnya'
+    return { ip_hmac: ip, perangkat: device }
 }
 
 function cleanEmail(email: unknown): string | null {
@@ -99,6 +108,7 @@ export function buildAccountAuditRow(entry: AccountAuditEntry): SystemLogRow {
             target_id: targetId,
             request_id: entry.requestId,
             metadata: pickAuditMetadata(entry.metadata),
+            sumber: cleanSource(entry.actor.source),
         }),
     }
 }
