@@ -103,7 +103,7 @@ export function createFakeSupabase({ session, profiles = {}, users = {}, passwor
                     const id = Object.keys(state.users).find(k => state.users[k].email === email)
                     return id && passwords[email] === password
                         ? result({ user: { id, email } })
-                        : result({ user: null }, { message: 'Invalid login credentials' })
+                        : result({ user: null }, { message: 'Invalid login credentials', status: 400, code: 'invalid_credentials' })
                 },
                 async signOut() {
                     return result(null)
