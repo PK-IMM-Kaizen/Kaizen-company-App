@@ -191,7 +191,10 @@ grant execute on function public.rate_limit_commit(uuid) to service_role;
 grant execute on function public.rate_limit_reset(text) to service_role;
 
 -- O2: insert aspirasi publik dibatasi 5 per 10 menit per IP dan 300 per jam secara global.
--- IP diambil dari header yang diteruskan PostgREST. Bila tidak ada IP, hanya batas global berlaku
+-- IP hanya diambil dari cf-connecting-ip, yang diisi Cloudflare di depan API Supabase. x-real-ip dan
+-- x-forwarded-for TIDAK dipakai: Cloudflare meneruskan nilai kiriman klien (XFF di-append), jadi entri
+-- pertamanya bisa dipalsukan untuk melewati batas per IP. Nilai harus berupa alamat IP yang valid
+-- (dinormalkan dengan host(inet)); bila tidak ada, kosong, atau malformed, hanya batas global berlaku
 -- (agar semua pengirim tidak berbagi satu kunci "unknown"). Admin tidak dibatasi.
 create or replace function private.aspirations_rate_limit()
 returns trigger
@@ -212,14 +215,14 @@ begin
     exception when others then
         v_headers := null;
     end;
-    v_ip := nullif(trim(coalesce(
-        v_headers ->> 'cf-connecting-ip',
-        v_headers ->> 'x-real-ip',
-        split_part(v_headers ->> 'x-forwarded-for', ',', 1)
-    )), '');
+    begin
+        v_ip := host(nullif(trim(left(v_headers ->> 'cf-connecting-ip', 64)), '')::inet);
+    exception when others then
+        v_ip := null;
+    end;
 
     if v_ip is not null and not public.rate_limit_hit(
-        'aspirasi-ip:' || encode(sha256(convert_to(left(v_ip, 64), 'UTF8')), 'hex'), 5, 600
+        'aspirasi-ip:' || encode(sha256(convert_to(v_ip, 'UTF8')), 'hex'), 5, 600
     ) then
         raise exception 'Terlalu banyak aspirasi dari jaringan ini. Coba lagi dalam 10 menit.'
             using errcode = 'P0001';

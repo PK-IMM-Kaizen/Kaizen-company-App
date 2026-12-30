@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
 import {
     MAX_LOGIN_ATTEMPTS,
+    getClientIp,
     LOCKOUT_DURATION_MS,
     MAX_REQUESTS_PER_MINUTE,
     GUARD_COOKIE_NAME,
@@ -228,4 +229,16 @@ test('isCredentialRejection: 4xx dihitung; 429, 5xx, jaringan, dan tanpa status 
     assert.equal(isCredentialRejection({ status: 0 }), false)
     assert.equal(isCredentialRejection({}), false)
     assert.equal(isCredentialRejection(null), false)
+})
+
+// Aplikasi hanya dicapai lewat edge Vercel (bukan Cloudflare), yang menimpa x-forwarded-for kiriman klien.
+// cf-connecting-ip dari klien tidak boleh dipercaya di sini.
+test('getClientIp: entri pertama x-forwarded-for, cf-connecting-ip diabaikan', () => {
+    const ip = h => getClientIp(new Request('https://contoh.test/api', { headers: h }))
+    assert.equal(ip({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }), '203.0.113.7')
+    assert.equal(ip({ 'x-forwarded-for': '203.0.113.7', 'cf-connecting-ip': '192.0.2.99' }), '203.0.113.7')
+    assert.equal(ip({ 'cf-connecting-ip': '192.0.2.99' }), 'unknown')
+    assert.equal(ip({ 'x-forwarded-for': ' , 10.0.0.1', 'x-real-ip': '203.0.113.8' }), '203.0.113.8')
+    assert.equal(ip({ 'x-forwarded-for': '', 'x-real-ip': '  ' }), 'unknown')
+    assert.equal(ip({}), 'unknown')
 })

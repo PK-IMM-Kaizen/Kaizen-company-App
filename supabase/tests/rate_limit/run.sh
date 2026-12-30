@@ -149,6 +149,19 @@ chk "baris yang ditolak tidak tersimpan" "$(qa -c "select count(*) from public.a
 r=""; for i in 1 2 3 4 5 6 7; do r+="$(asp '{}')"; done
 chk "tanpa header IP: tidak berbagi kunci per-IP (7 diterima)" "$r" "OKOKOKOKOKOKOK"
 chk "kunci tidak memuat IP mentah" "$(qa -c "select count(*) from private.rate_limit_counters where key like '%203.0.113%' or key like '%198.51.100%'")" "0"
+# Sumber IP hanya cf-connecting-ip yang valid; header lain dan nilai rusak tidak membuat kunci per IP.
+nk() { qa -c "select count(*) from private.rate_limit_counters where key like 'aspirasi-ip:%'"; }
+K0=$(nk)
+chk "XFF palsu berganti-ganti tanpa cf: tidak membuat kunci per IP" "$(for i in 1 2 3; do asp "{\"x-forwarded-for\":\"192.0.2.$i\"}" >/dev/null; done; nk)" "$K0"
+chk "x-real-ip palsu tanpa cf: tidak membuat kunci per IP" "$(asp '{"x-real-ip":"192.0.2.77"}' >/dev/null; nk)" "$K0"
+chk "cf-connecting-ip kosong: diterima, tanpa kunci per IP" "$(asp '{"cf-connecting-ip":"   "}')/$(nk)" "OK/$K0"
+chk "cf-connecting-ip malformed: diterima, tanpa kunci per IP" "$(asp '{"cf-connecting-ip":"bukan-ip"}')$(asp '{"cf-connecting-ip":"203.0.113.5, 198.51.100.1"}')/$(nk)" "OKOK/$K0"
+chk "cf-connecting-ip sangat panjang: diterima, tanpa kunci per IP" "$(asp "{\"cf-connecting-ip\":\"$(printf '1%.0s' $(seq 1 300))\"}")/$(nk)" "OK/$K0"
+chk "request.headers bukan JSON: diterima (batas global saja)" "$(asp 'bukan json')" "OK"
+chk "IP A dengan XFF berbeda tetap terkena batas per IP" "$(asp '{"cf-connecting-ip":"203.0.113.5","x-forwarded-for":"192.0.2.200"}')" "Terlalu banyak"
+chk "IP A dengan spasi atau /32 dianggap IP yang sama" "$(asp '{"cf-connecting-ip":" 203.0.113.5 "}')$(asp '{"cf-connecting-ip":"203.0.113.5/32"}')" "Terlalu banyakTerlalu banyak"
+r=""; for i in 1 2 3 4 5; do r+="$(asp '{"cf-connecting-ip":"2001:DB8::1"}')"; done
+chk "IPv6 huruf besar dan kecil satu kunci: ke-6 ditolak" "$r$(asp '{"cf-connecting-ip":"2001:db8::1"}')" "OKOKOKOKOKTerlalu banyak"
 q -c "update private.rate_limit_counters set hits = 299 where key = 'aspirasi-global'"
 chk "batas global 300/jam: aspirasi ke-300 diterima" "$(asp '{}')" "OK"
 chk "batas global 300/jam: aspirasi ke-301 ditolak" "$(asp '{}')" "terlalu banyak"
