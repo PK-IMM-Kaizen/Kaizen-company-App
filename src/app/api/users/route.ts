@@ -9,6 +9,7 @@ import {
     readTargetEmail,
     requireSuperAdmin,
     serverError,
+    auditActor,
     writeAccountAudit,
 } from '../../../lib/apiAuth'
 import type { AccountAuditAction } from '../../../lib/accountAudit'
@@ -62,7 +63,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
     const auth = await requireSuperAdmin(request, { mutation: true })
     if (auth.error) return auth.error
-    const actor = auth.user
+    const actor = auditActor(request, auth.user)
     const requestId = crypto.randomUUID()
     const audit = (result: 'berhasil' | 'gagal' | 'ditolak', extra: { targetId?: string; targetEmail?: string | null; metadata?: Record<string, unknown> }) =>
         writeAccountAudit({ action: 'Akun Dibuat', result, actor, requestId, ...extra })
@@ -136,7 +137,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
     const auth = await requireSuperAdmin(request, { mutation: true })
     if (auth.error) return auth.error
-    const actor = auth.user
+    const actor = auditActor(request, auth.user)
     const requestId = crypto.randomUUID()
 
     let body: { id?: unknown; role?: unknown; password?: unknown }
@@ -223,7 +224,7 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
     const auth = await requireSuperAdmin(request, { mutation: true })
     if (auth.error) return auth.error
-    const actor = auth.user
+    const actor = auditActor(request, auth.user)
     const requestId = crypto.randomUUID()
 
     const id = new URL(request.url).searchParams.get('id') || ''

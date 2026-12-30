@@ -23,6 +23,11 @@ export function createFakeSupabase({ session, profiles = {}, users = {}, passwor
             state.logs.push(...q.payload)
             return result(null)
         }
+        if (q.table === 'system_logs' && q.op === 'select') {
+            const rows = state.logs.filter(r => (!q.filters.gte || r.created_at >= q.filters.gte) && (!q.filters.lt || r.created_at < q.filters.lt))
+            const [from, to] = q.filters.range ?? [0, rows.length - 1]
+            return result(rows.slice(from, to + 1))
+        }
         if (q.table === 'profiles') {
             const id = q.filters.id ?? q.payload?.id
             if (q.op === 'select') return result(state.profiles[id] ? { role: state.profiles[id].role } : null)
@@ -51,6 +56,9 @@ export function createFakeSupabase({ session, profiles = {}, users = {}, passwor
             upsert(payload) { q.op = 'upsert'; q.payload = payload; return builder },
             eq(key, value) { q.filters[key] = value; return builder },
             order() { return builder },
+            gte(_key, value) { q.filters.gte = value; return builder },
+            lt(_key, value) { q.filters.lt = value; return builder },
+            range(from, to) { q.filters.range = [from, to]; return builder },
             single: run,
             maybeSingle: run,
             then(onOk, onErr) { return run().then(onOk, onErr) },
