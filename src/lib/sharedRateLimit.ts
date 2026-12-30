@@ -2,7 +2,7 @@ import crypto from 'node:crypto'
 
 // Rate limit bersama lintas instance Vercel (O1–O3), disimpan di Postgres lewat
 // public.rate_limit_hit / rate_limit_reserve / rate_limit_release / rate_limit_commit / rate_limit_reset
-// (supabase/migrations/20261229000000_shared_rate_limit.sql).
+// (supabase/migrations/20261231000000_shared_rate_limit.sql).
 // Kunci berisi hash, bukan IP atau email mentah.
 
 type RpcClient = {

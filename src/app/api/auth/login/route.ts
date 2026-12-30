@@ -24,6 +24,7 @@ import {
     sharedRateLimitReset,
     sharedRateLimitSettle,
 } from '../../../../lib/sharedRateLimit'
+import { auditSourceFrom, describeSource } from '../../../../lib/auditSource'
 
 function sleepWithJitter(minMs = 350, maxMs = 550) {
     const delay = Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs
@@ -131,7 +132,8 @@ export async function POST(request: Request) {
     }
 
     const ip = getClientIp(request)
-    const userAgent = (request.headers.get('user-agent') || 'Unknown').slice(0, 160)
+    // Log hanya menyimpan HMAC IP dan ringkasan perangkat, bukan IP atau user-agent mentah.
+    const source = describeSource(auditSourceFrom(ip, request.headers.get('user-agent')))
     const cookieHeader = request.headers.get('cookie')
 
     const burst = checkIpBurstRateLimit(ip)
@@ -285,8 +287,8 @@ export async function POST(request: Request) {
             rawEmail,
             failed.locked ? 'Login Diblokir' : 'Login Gagal',
             failed.locked
-                ? `Akses login diblokir 5 menit setelah 3x gagal (IP: ${ip}, UA: ${userAgent})`
-                : `Gagal login percobaan ke-${failed.attemptsUsed}/3 (IP: ${ip}, UA: ${userAgent})`
+                ? `Akses login diblokir 5 menit setelah 3x gagal (${source})`
+                : `Gagal login percobaan ke-${failed.attemptsUsed}/3 (${source})`
         )
 
         const res = NextResponse.json(
@@ -332,7 +334,7 @@ export async function POST(request: Request) {
         await writeAuthLog(
             rawEmail,
             'Login Gagal',
-            `Login ditolak: akun tidak memiliki role dashboard (IP: ${ip}, UA: ${userAgent})`
+            `Login ditolak: akun tidak memiliki role dashboard (${source})`
         )
         const res = NextResponse.json(
             {
@@ -356,7 +358,7 @@ export async function POST(request: Request) {
     await writeAuthLog(
         rawEmail,
         'Login Berhasil',
-        `Pengurus berhasil masuk dashboard dengan role: ${userRole} (IP: ${ip})`
+        `Pengurus berhasil masuk dashboard dengan role: ${userRole} (${source})`
     )
 
     const res = NextResponse.json(

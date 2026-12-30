@@ -4,7 +4,7 @@
 --   * public.rate_limit_reserve() / release() / commit() / reset(): batas kegagalan login (atomik).
 --   Semua fungsi hanya untuk service_role.
 --   * Trigger aspirations: membatasi insert publik lewat REST (O2) per IP dan secara global.
--- Idempoten. Rollback: supabase/rollback/20261229000000_down.sql
+-- Idempoten. Rollback: supabase/rollback/20261231000000_down.sql
 
 create schema if not exists private;
 
@@ -190,7 +190,7 @@ grant execute on function public.rate_limit_release(uuid) to service_role;
 grant execute on function public.rate_limit_commit(uuid) to service_role;
 grant execute on function public.rate_limit_reset(text) to service_role;
 
--- O2: insert aspirasi publik dibatasi 5 per 10 menit per IP dan 60 per jam secara global.
+-- O2: insert aspirasi publik dibatasi 5 per 10 menit per IP dan 300 per jam secara global.
 -- IP diambil dari header yang diteruskan PostgREST. Bila tidak ada IP, hanya batas global berlaku
 -- (agar semua pengirim tidak berbagi satu kunci "unknown"). Admin tidak dibatasi.
 create or replace function private.aspirations_rate_limit()
@@ -225,7 +225,7 @@ begin
             using errcode = 'P0001';
     end if;
 
-    if not public.rate_limit_hit('aspirasi-global', 60, 3600) then
+    if not public.rate_limit_hit('aspirasi-global', 300, 3600) then
         raise exception 'Kotak aspirasi sedang menerima terlalu banyak pesan. Coba lagi nanti.'
             using errcode = 'P0001';
     end if;

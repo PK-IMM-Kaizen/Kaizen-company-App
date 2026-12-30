@@ -2,7 +2,7 @@
 
 > Lanjutan (28 Des 2026): [SECURITY_REMEDIATION_2026-12-28.md](SECURITY_REMEDIATION_2026-12-28.md). Pendaftaran DAD kini lewat server, sehingga catatan "file yatim" di §6 sudah ditangani di sana.
 
-Semua perubahan masih **lokal dan belum di-commit**. Tidak ada yang di-deploy, dan tidak ada yang dijalankan ke database produksi. ID temuan mengacu ke [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
+> **Dokumen historis** (10 Des 2026). Perubahan di bawah sudah di-commit; status penerapan dan risiko yang masih terbuka tidak dicatat di repository publik ([aturan folder](README.md)). ID temuan mengacu ke [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
 ## 1. Perubahan yang diterapkan
 
@@ -20,7 +20,7 @@ Semua perubahan masih **lokal dan belum di-commit**. Tidak ada yang di-deploy, d
 | KZN-12 | `/api/users`: cek Origin pada request yang mengubah data, validasi UUID, error generik ke client (detail dicatat di log server), password 8–72 karakter, tidak bisa menurunkan role akun sendiri, `no-store`, client admin bersama yang dibuat saat dibutuhkan | `src/app/api/users/route.ts` |
 | KZN-14 | Endpoint baru `PATCH /api/users/status`: nonaktif = ban Supabase Auth (tidak bisa login, sesi ditolak proxy), aktif = cabut ban. Tidak bisa menonaktifkan diri sendiri. `GET /api/users` membaca status dari ban. UI: konfirmasi + perbaikan status terbalik. Migrasi RLS menolak akun yang di-ban | `src/app/api/users/status/route.ts` (baru), `src/lib/apiAuth.ts` (baru), `src/app/api/users/route.ts`, `src/app/(admin)/dashboard/users/page.tsx`, `supabase/migrations/20261212000000_dashboard_role_respects_ban.sql` |
 | KZN-13 | `Content-Security-Policy-Report-Only`, `X-XSS-Protection: 0`, `Cross-Origin-Opener-Policy: same-origin`, `poweredByHeader: false`, `Cache-Control: no-store` untuk `/api/*` | `next.config.ts` |
-| KZN-02, 04, 06, 07, 08, 10 | **Migrasi RLS + Storage** (sudah ditulis dan diuji lokal, **BELUM diterapkan**) | `supabase/migrations/20261210000000_security_hardening.sql` |
+| KZN-02, 04, 06, 07, 08, 10 | **Migrasi RLS + Storage** (diuji lokal; diterapkan manual sesuai §5) | `supabase/migrations/20261210000000_security_hardening.sql` |
 | — | Query inspeksi read-only untuk database live | `supabase/audit/01_inspect_current_security.sql` |
 | — | Harness pengujian RLS lokal (Postgres di Docker) | `supabase/tests/rls/*` |
 
@@ -80,7 +80,3 @@ Matriks akses dengan hak seminimal mungkin, disusun dari semua pemanggilan Supab
 * Setelah bucket dijadikan privat, link bukti pembayaran di dashboard dan di ekspor CSV kedaluwarsa setelah 1 jam. Muat ulang halaman untuk memperbaruinya.
 * Pendaftaran DAD yang gagal tidak bisa lagi menghapus file yang sudah sempat terunggah, karena anon tidak punya hak DELETE. File yatim bisa menumpuk; lihat rekomendasi.
 * Setiap navigasi `/dashboard` kini menjalankan satu query kecil tambahan ke `profiles` di proxy.
-
-## 7. Belum diperbaiki (lihat rekomendasi)
-
-KZN-09 (rate limit bersama / CAPTCHA), KZN-10 (CAPTCHA di form publik), KZN-15 (log audit berbasis trigger), KZN-17 (API key baru), KZN-18 (pemisahan environment preview), dan penegakan CSP.

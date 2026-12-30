@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { planRenames, apply, rollback, cleanup } from '../scripts/dad-rename-objects.mjs'
+import { mkdtempSync, rmSync, writeFileSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { planRenames, verify, copyObjects, backupOld, apply, rollback, cleanup, restoreOld } from '../scripts/dad-rename-objects.mjs'
 
 const LEGACY_URL = 'https://x.supabase.co/storage/v1/object/public/dad_photos/1700000000000-uji%20satu.JPG'
 const rowsFixture = () => [
@@ -23,6 +26,14 @@ function fakeIo(rows) {
             files.set(`${b}/${to}`, files.get(`${b}/${from}`))
         },
         async remove(b, paths) { for (const p of paths) files.delete(`${b}/${p}`) },
+        async download(b, p) {
+            if (!files.has(`${b}/${p}`)) throw new Error('not found')
+            return { bytes: Buffer.alloc(files.get(`${b}/${p}`), p.startsWith('rusak') ? 1 : 7), type: 'image/jpeg' }
+        },
+        async upload(b, p, bytes) {
+            if (files.has(`${b}/${p}`)) throw new Error('sudah ada')
+            files.set(`${b}/${p}`, bytes.length)
+        },
         async getColumn(id, c) { return db.get(id)[c] },
         async setColumn(id, c, v, expected) {
             const r = db.get(id)
@@ -105,9 +116,83 @@ test('cleanup: menolak bila ada baris yang belum memakai path baru; lalu hapus o
     n = 0
     const io = fakeIo(rowsFixture())
     const { entries } = planRenames(rowsFixture(), uuid)
-    await assert.rejects(cleanup(io, entries), /belum memakai path baru/)
-    assert.equal(io.files.size, 2, 'tidak ada yang dihapus')
-    await apply(io, entries)
-    assert.equal(await cleanup(io, entries), 2)
-    assert.deepEqual([...io.files.keys()].sort(), entries.map(e => `${e.bucket}/${e.newPath}`).sort())
+    const dir = tmp()
+    try {
+        await backupOld(io, entries, dir)
+        await assert.rejects(cleanup(io, entries, dir), /belum memakai path baru/)
+        assert.equal(io.files.size, 2, 'tidak ada yang dihapus')
+        await apply(io, entries)
+        assert.equal(await cleanup(io, entries, dir), 2)
+        assert.deepEqual([...io.files.keys()].sort(), entries.map(e => `${e.bucket}/${e.newPath}`).sort())
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+const tmp = () => mkdtempSync(join(tmpdir(), 'v1-'))
+
+test('verify: baca saja; menghitung status dan menandai nilai DB yang tidak cocok', async () => {
+    n = 0
+    const io = fakeIo(rowsFixture())
+    const { entries } = planRenames(rowsFixture(), uuid)
+    const r = await verify(io, entries)
+    assert.deepEqual({ ...r, errors: r.errors.length }, { entries: 2, dbOld: 2, dbNew: 0, oldPresent: 2, newPresent: 0, errors: 0 })
+    io.db.get('r1').foto_url = 'lain.jpg'
+    assert.equal((await verify(io, entries)).errors.length, 1)
+    assert.equal(io.files.size, 2, 'verify tidak menulis')
+})
+
+test('copy: salin + sha256; DB tidak berubah; apply(copy:false) menolak sebelum copy', async () => {
+    n = 0
+    const io = fakeIo(rowsFixture())
+    const { entries } = planRenames(rowsFixture(), uuid)
+    await assert.rejects(apply(io, entries, undefined, { copy: false }), /jalankan copy dulu/)
+    assert.equal(io.db.get('r1').foto_url, LEGACY_URL)
+    assert.equal(await copyObjects(io, entries), 2)
+    assert.equal(io.db.get('r1').foto_url, LEGACY_URL, 'copy tidak menyentuh DB')
+    assert.equal(await apply(io, entries, undefined, { copy: false }), 2)
+    assert.equal(io.copies, 2, 'apply tidak menyalin ulang')
+})
+
+test('copy: isi salinan berbeda -> berhenti', async () => {
+    n = 0
+    const io = fakeIo(rowsFixture())
+    const { entries } = planRenames(rowsFixture(), uuid)
+    const dl = io.download
+    io.download = async (b, p) => { const r = await dl(b, p); if (p === entries[0].newPath) r.bytes[0] = 9; return r }
+    await assert.rejects(copyObjects(io, entries), /isi salinan berbeda/)
+})
+
+test('cleanup: wajib backup utuh; backup rusak -> tidak ada yang dihapus', async () => {
+    n = 0
+    const dir = tmp()
+    try {
+        const io = fakeIo(rowsFixture())
+        const { entries } = planRenames(rowsFixture(), uuid)
+        await copyObjects(io, entries)
+        await apply(io, entries, undefined, { copy: false })
+        await assert.rejects(cleanup(io, entries, dir), /ENOENT|tidak ada/)
+        assert.equal(await backupOld(io, entries, dir), 2)
+        const f = readdirSync(dir).find(x => x.endsWith('.bin'))
+        writeFileSync(join(dir, f), 'rusak')
+        await assert.rejects(cleanup(io, entries, dir), /rusak/)
+        assert.equal(io.files.size, 4, 'tidak ada yang dihapus')
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('pasca-cleanup: rollback menolak sampai restore; restore + rollback = kondisi awal', async () => {
+    n = 0
+    const dir = tmp()
+    try {
+        const io = fakeIo(rowsFixture())
+        const { entries } = planRenames(rowsFixture(), uuid)
+        await copyObjects(io, entries)
+        await backupOld(io, entries, dir)
+        await apply(io, entries, undefined, { copy: false })
+        assert.equal(await cleanup(io, entries, dir), 2)
+        await assert.rejects(rollback(io, entries), /jalankan restore dulu/)
+        assert.equal(io.db.get('r1').foto_url, entries[0].newPath, 'rollback yang ditolak tidak mengubah DB')
+        assert.equal(await restoreOld(io, entries, dir), 2)
+        assert.equal(await rollback(io, entries), 2)
+        assert.deepEqual(io.db.get('r1'), rowsFixture()[0])
+        assert.deepEqual([...io.files.entries()].sort(), [['dad_payments/1700000000000-uji-satu.pdf', 20], ['dad_photos/1700000000000-uji satu.JPG', 10]])
+    } finally { rmSync(dir, { recursive: true, force: true }) }
 })

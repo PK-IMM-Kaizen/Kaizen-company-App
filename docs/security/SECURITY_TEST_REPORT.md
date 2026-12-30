@@ -2,6 +2,8 @@
 
 **Tanggal:** 2026-12-10 · **Lingkungan:** workstation lokal Windows 11, Node 24.19.0, Docker Desktop. **Tidak ada pengujian aktif yang dijalankan ke produksi.** Satu-satunya request ke produksi adalah membaca endpoint publik pengaturan Supabase Auth.
 
+> **Dokumen historis.** Mencerminkan kondisi saat audit (10 Des 2026). Status tindak lanjut temuan yang belum ditutup tidak dicatat di repository publik ([aturan folder](README.md)).
+
 ## 1. Metodologi
 
 1. Analisis statis: review manual, Semgrep, gitleaks, dan `npm audit`.
@@ -77,8 +79,3 @@ Contoh kegagalan baseline yang diperbaiki migrasi: `anon | read dad_registration
 | Alur login lengkap dan semua halaman dashboard setelah perubahan | TIDAK DIUJI | Butuh kredensial dan akan mengenai Auth produksi; lakukan di preview + staging |
 | DAST (OWASP ZAP) | TIDAK DIUJI | Tidak ada target staging |
 | Pelanggaran CSP saat browsing sungguhan | TIDAK DIUJI | Header Report-Only dipasang justru untuk mengamati ini |
-| Pengaturan Vercel (Deployment Protection, env var preview) | TIDAK DIUJI | Tidak ada akses dashboard |
-
-## 4. Risiko yang tersisa
-
-Sebelum langkah 1–5 di [urutan rollout](SECURITY_REMEDIATION.md#5-urutan-rollout-wajib) selesai, **KZN-02 tetap menjadi risiko utama**. Perubahan kode tidak melindungi data yang bisa di-query langsung dari browser. Lulus scan tidak berarti aplikasi sudah aman.

@@ -20,6 +20,7 @@ import {
     Award
 } from 'lucide-react'
 import { createBrowserClient } from '@supabase/ssr'
+import { publicObjectPaths } from '../../../../lib/storageObjects'
 
 type ViewMode = 'list' | 'create' | 'edit'
 
@@ -301,8 +302,15 @@ export default function AdminKepengurusanPage() {
 
     const handleDelete = async (id: string) => {
         try {
+            const target = items.find(m => m.id === id)
             const { error } = await supabase.from('pengurus').delete().eq('id', id)
             if (error) throw error
+            // File tidak dipakai baris lain (dicek 29 Des 2026); gagal hapus file tidak membatalkan hapus baris.
+            const paths = publicObjectPaths('pengurus_photos', [target?.photo])
+            if (paths.length) {
+                const { error: removeError } = await supabase.storage.from('pengurus_photos').remove(paths)
+                if (removeError) console.warn('Gagal menghapus file:', removeError.message)
+            }
 
             setItems(prev => prev.filter(m => m.id !== id))
             setDeleteId(null)

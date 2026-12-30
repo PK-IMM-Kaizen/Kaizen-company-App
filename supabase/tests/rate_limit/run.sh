@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Validasi migrasi 20261229000000_shared_rate_limit (O1–O3) di Postgres lokal sekali pakai.
+# Validasi migrasi 20261231000000_shared_rate_limit (O1–O3) di Postgres lokal sekali pakai.
 # Tidak pernah menyentuh Supabase: container --network none, tanpa port, dihapus otomatis (--rm).
 #   bash supabase/tests/rate_limit/run.sh
 # Fixture: fixture produksi Migrasi B + bagian produksi lain (post_b/05_prod_extras.sql).
@@ -20,7 +20,7 @@ sleep 1
 
 q() { docker exec -i "$NAME" psql -U postgres -d rl -X -q -v ON_ERROR_STOP=1 "$@"; }
 qa() { docker exec -i "$NAME" psql -U postgres -d rl -X -q -At "$@"; }
-M=20261229000000_shared_rate_limit
+M=20261231000000_shared_rate_limit
 ADMIN=00000000-0000-0000-0000-00000000a001
 R=""
 chk() { if [ "$2" = "$3" ]; then R+="PASS | $1"$'\n'; else R+="FAIL | $1 (harap: $3, dapat: $2)"$'\n'; fi; }
@@ -149,12 +149,13 @@ chk "baris yang ditolak tidak tersimpan" "$(qa -c "select count(*) from public.a
 r=""; for i in 1 2 3 4 5 6 7; do r+="$(asp '{}')"; done
 chk "tanpa header IP: tidak berbagi kunci per-IP (7 diterima)" "$r" "OKOKOKOKOKOKOK"
 chk "kunci tidak memuat IP mentah" "$(qa -c "select count(*) from private.rate_limit_counters where key like '%203.0.113%' or key like '%198.51.100%'")" "0"
-q -c "update private.rate_limit_counters set hits = 60 where key = 'aspirasi-global'"
-chk "batas global 60/jam: aspirasi berikutnya ditolak" "$(asp "$B")" "terlalu banyak"
+q -c "update private.rate_limit_counters set hits = 299 where key = 'aspirasi-global'"
+chk "batas global 300/jam: aspirasi ke-300 diterima" "$(asp '{}')" "OK"
+chk "batas global 300/jam: aspirasi ke-301 ditolak" "$(asp '{}')" "terlalu banyak"
 chk "admin tidak dibatasi saat batas global penuh" "$(asp_admin)" "OK"
 
 # Rollback
-q -f /rb/20261229000000_down.sql
+q -f /rb/20261231000000_down.sql
 chk "rollback: fungsi hilang" "$(qa -c "select count(*) from pg_proc where proname in ('rate_limit_hit', 'rate_limit_reserve', 'rate_limit_release', 'rate_limit_commit', 'rate_limit_reset', 'aspirations_rate_limit')")" "0"
 chk "rollback: tabel penghitung dan reservasi hilang" "$(qa -c "select to_regclass('private.rate_limit_counters') is null and to_regclass('private.rate_limit_reservations') is null")" "t"
 chk "rollback: schema private dan is_admin() tetap ada" "$(qa -c "select to_regprocedure('private.is_admin()') is not null")" "t"

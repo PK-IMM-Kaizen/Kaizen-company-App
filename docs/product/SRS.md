@@ -168,6 +168,4 @@ Lihat [desain database](../technical/database-design.md) untuk tabel, kolom, buc
 | ISU-01 | ~~Status "agenda selesai" hanya di `localStorage` browser admin~~ | **Diperbaiki di kode** (kolom `agendas.is_completed`). Berlaku setelah migrasi `20261211000000_agenda_completed.sql` diterapkan; sebelum itu tombol tandai selesai menampilkan pesan error | Terapkan migrasi |
 | ISU-02 | ~~Tombol aktif/nonaktif akun memanggil endpoint yang tidak ada~~ | **Diperbaiki**: `PATCH /api/users/status` (ban Supabase Auth). Pemblokiran di level database berlaku setelah migrasi `20261212000000_dashboard_role_respects_ban.sql` | Terapkan migrasi |
 | ISU-03 | Status aspirasi di database `unread`, di dashboard `pending` | Sudah ditangani di tampilan; data lama tetap `unread` | Seragamkan nilai di database |
-| ISU-04 | Migrasi RLS belum diterapkan; pendaftaran akun Supabase masih terbuka | Risiko akses data oleh akun asing | Lihat [urutan rollout](../security/SECURITY_REMEDIATION.md#5-urutan-rollout-wajib) |
-| ISU-05 | Perlindungan brute-force login per instance serverless | Pembatasan bisa dilewati | CAPTCHA Supabase Auth / rate limit bersama |
-| ISU-06 | Belum ada tes otomatis aplikasi (selain uji RLS) | Regresi bisa lolos | Tambahkan tes end-to-end untuk alur utama |
+| ISU-06 | Belum ada tes end-to-end aplikasi (sudah ada unit test dan uji RLS) | Regresi bisa lolos | Tambahkan tes end-to-end untuk alur utama |

@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server'
 import type { User } from '@supabase/supabase-js'
 import { createClient as createServerSupabase } from './supabase/server'
 import { getSupabaseAdmin } from './supabase/admin'
-import { verifySameOrigin } from './loginGuard'
+import { getClientIp, verifySameOrigin } from './loginGuard'
+import { auditSourceFrom } from './auditSource'
 import { DASHBOARD_ROLES, normalizeRole } from './roles'
+import { AUDIT_WARNING, buildAccountAuditRow, type AccountAuditEntry } from './accountAudit'
 
 // Shared helpers for Route Handlers that manage accounts (server only).
 
@@ -61,4 +63,40 @@ async function requireRole(
     }
 
     return { user }
+}
+
+// Satu baris audit pengelolaan akun, ditulis service role SETELAH tindakan selesai.
+// Tidak pernah melempar: bila gagal, tindakan utama tetap dianggap berhasil (lihat auditedJson).
+export async function writeAccountAudit(entry: AccountAuditEntry): Promise<boolean> {
+    try {
+        const row = buildAccountAuditRow(entry)
+        const { error } = await getSupabaseAdmin().from('system_logs').insert([row])
+        if (error) throw error
+        return true
+    } catch (err) {
+        const reason = err instanceof Error ? err.message : (err as { message?: string })?.message ?? 'unknown'
+        console.error(`[audit] log audit gagal ditulis (request ${entry.requestId}, ${entry.action}): ${reason}`)
+        return false
+    }
+}
+
+// Respons sukses; bila log audit gagal, tambahkan peringatan dan request id untuk penelusuran.
+export function auditedJson(body: Record<string, unknown>, auditOk: boolean, requestId: string) {
+    const payload = auditOk ? body : { ...body, warning: AUDIT_WARNING, request_id: requestId }
+    return NextResponse.json(payload, { headers: NO_STORE })
+}
+
+// Email akun target dibaca sebelum tindakan (wajib untuk hapus: sesudahnya tidak bisa dicari lagi).
+export async function readTargetEmail(id: string): Promise<string | null> {
+    try {
+        const { data, error } = await getSupabaseAdmin().auth.admin.getUserById(id)
+        return error ? null : data.user?.email ?? null
+    } catch {
+        return null
+    }
+}
+
+// Aktor untuk log audit: identitas dari sesi terverifikasi, sumber berupa HMAC IP + perangkat.
+export function auditActor(request: Request, user: User) {
+    return { id: user.id, email: user.email, source: auditSourceFrom(getClientIp(request), request.headers.get('user-agent')) }
 }
