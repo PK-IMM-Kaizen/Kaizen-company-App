@@ -24,6 +24,13 @@ test('scrubText: IP, user-agent, token, dan secret disamarkan', () => {
         assert.ok(!scrubText(`isi ${s} akhir`).includes(s.split(/[ :=]/).pop()), s)
     }
     assert.equal(scrubText('Sumber: ip_0123456789abcdef, Chrome/Windows'), 'Sumber: ip_0123456789abcdef, Chrome/Windows')
+    assert.ok(!scrubText('dari 2001:db8::1 dan fe80:0:0:0:1:2:3:4').match(/2001:db8|fe80/))
+    assert.equal(scrubText('Agenda pukul 10:30:45, ruang 3'), 'Agenda pukul 10:30:45, ruang 3')
+    // Format log login lama yang sebenarnya: UA browser berisi kurung di tengah.
+    const realUa = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+    const legacy = `Gagal login percobaan ke-2/3 (IP: 198.51.100.4, UA: ${realUa})`
+    assert.equal(scrubText(legacy), 'Gagal login percobaan ke-2/3 (IP: [ip disamarkan], UA: [disamarkan])')
+    assert.equal(scrubText('Pengurus berhasil masuk dashboard dengan role: admin (IP: 198.51.100.4)'), 'Pengurus berhasil masuk dashboard dengan role: admin (IP: [ip disamarkan])')
 })
 
 test('toCsv: header tetap, kutip benar, formula injection dinetralkan', () => {

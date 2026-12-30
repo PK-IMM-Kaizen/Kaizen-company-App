@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { createBrowserClient } from '@supabase/ssr'
 import { formatActivitySummary } from '../../../lib/accountAudit'
+import { scrubText } from '../../../lib/logExport'
 import {
     Newspaper,
     FileEdit,
@@ -333,7 +334,7 @@ export default function DashboardOverviewPage() {
                                                         [{activity.module}]
                                                     </span>
                                                 )}
-                                                {formatActivitySummary(activity)}
+                                                {scrubText(formatActivitySummary(activity), 500)}
                                             </p>
                                         </div>
                                     ))}
